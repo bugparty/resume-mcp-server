@@ -43,6 +43,10 @@ ChatGPT / remote clients: run the HTTP transport and expose it, e.g.
 `https://<tunnel>/mcp` as the server URL. See [docs/deployment.md](docs/deployment.md)
 for Docker and Kubernetes.
 
+Before exposing the HTTP transport, set up
+[password authentication](docs/deployment.md#authentication); without it
+anyone with the URL can read and change your resumes.
+
 ## Tools
 
 All tools address a resume by `version_name` (e.g. `resume`, without

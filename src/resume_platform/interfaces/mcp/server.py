@@ -25,7 +25,7 @@ from fastmcp.server.http import set_http_request
 from starlette.applications import Starlette
 from starlette.middleware.cors import CORSMiddleware
 from starlette.requests import Request
-from starlette.responses import PlainTextResponse
+from starlette.responses import JSONResponse, PlainTextResponse, Response
 from starlette.routing import BaseRoute
 
 from resume_platform.infrastructure.bootstrap import bootstrap
@@ -38,6 +38,7 @@ from resume_platform.paths import PROJECT_ROOT
 from resume_platform.vector_search import mark_index_stale
 
 from . import telemetry
+from .auth import auth_from_env
 from .prompts import RESUME_AGENT_PROMPT
 from .tools import TOOLS, ToolSpec
 
@@ -109,7 +110,19 @@ def build_server() -> FastMCP:
     async def health_check(request: Request) -> PlainTextResponse:
         return PlainTextResponse("OK")
 
-    server.custom_route("/error-logs", methods=["GET"])(telemetry.error_logs_endpoint)
+    @server.custom_route("/error-logs", methods=["GET"])
+    async def error_logs(request: Request) -> Response:
+        # FastMCP leaves custom routes open, so check the token here.
+        if server.auth is not None:
+            scheme, _, token = request.headers.get("authorization", "").partition(" ")
+            if scheme.lower() != "bearer" or not await server.auth.verify_token(token):
+                return JSONResponse(
+                    {"error": "authentication required"},
+                    status_code=401,
+                    headers={"WWW-Authenticate": "Bearer"},
+                )
+        return await telemetry.error_logs_endpoint(request)
+
     return server
 
 
@@ -165,6 +178,7 @@ def create_http_app() -> Starlette:
     Usable directly as an ASGI factory, so it assembles the runtime itself.
     """
     start_runtime()
+    mcp.auth = auth_from_env()
     sse_app = mcp.http_app(transport="sse")
     streamable_app = mcp.http_app(transport="http")
 
@@ -177,6 +191,11 @@ def create_http_app() -> Starlette:
         routes=_dedupe_routes([*sse_app.routes, *streamable_app.routes]),
         lifespan=lifespan,
     )
+    # Merging routes drops each app's middleware, so add the auth ones back.
+    # add_middleware wraps outwards: the last one added runs first.
+    if mcp.auth is not None:
+        for middleware in reversed(mcp.auth.get_middleware()):
+            app.add_middleware(middleware.cls, *middleware.args, **middleware.kwargs)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=_cors_origins(),

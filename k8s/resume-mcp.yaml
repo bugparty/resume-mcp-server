@@ -28,6 +28,10 @@ spec:
         env:
         - name: FASTMCP_HOST
           value: "0.0.0.0"
+        # Set here so a missing password or secret stops the pod instead of
+        # leaving it open.
+        - name: MCP_AUTH_BASE_URL
+          value: "https://resume-mcp.k.0x1f0c.dev"
         envFrom:
         - secretRef:
             name: resume-mcp-secrets

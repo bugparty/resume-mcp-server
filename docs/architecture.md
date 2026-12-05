@@ -6,6 +6,7 @@ src/resume_platform/
 │   ├── server.py          # builds the FastMCP app, HTTP/stdio entry points
 │   ├── tools.py           # one function per tool + the TOOLS registry
 │   ├── telemetry.py       # call logging, failure log, /error-logs
+│   ├── auth.py            # password OAuth for the HTTP transport
 │   └── prompts.py         # agent prompt, YAML format documentation
 ├── resume/                # the domain
 │   ├── repository.py      # <version>.yaml persistence, name validation

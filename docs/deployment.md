@@ -99,6 +99,29 @@ docker run --rm -p 18000:8000 resume-mcp:latest
 In a cluster, point `RESUME_FS_URL` / `JD_FS_URL` at S3-compatible storage so
 data survives pod restarts.
 
+## Authentication
+
+The HTTP transport can require an OAuth login protected by a single password.
+Set all of these, or none (the server is then open):
+
+| Variable | Value |
+|---|---|
+| `MCP_AUTH_BASE_URL` | Public URL of the server, `https` except on localhost |
+| `MCP_AUTH_PASSWORD` | The password typed on the login page (8+ characters) |
+| `MCP_AUTH_SECRET` | Random signing secret (32+ characters): `openssl rand -hex 32` |
+
+The server refuses to start if only some are set. In Kubernetes the manifest
+sets the base URL, so add the other two to the secret before rolling out.
+
+- `/mcp`, `/sse` and `/error-logs` require a token; `/health` stays public.
+  stdio is unaffected.
+- Clients that support OAuth (claude.ai, ChatGPT, Claude Code) register
+  themselves and open the password page.
+- Nothing is stored: logins survive restarts. A single client cannot be
+  revoked; change the password (or secret) to sign everyone out.
+- Five wrong passwords lock the login page for up to five minutes. Existing
+  tokens keep working.
+
 ## Cloudflare tunnel
 
 To reach a local HTTP server from ChatGPT, run a quick tunnel:

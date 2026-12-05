@@ -22,6 +22,7 @@
 
 ## Environment & Secrets
 - Copy `sample.env` to `.env`; nothing is required for local use. Embedding keys (`GOOGLE_API_KEY` or `OPENAI_API_KEY`) enable semantic search; `RESUME_S3_*` enable PDF upload. Optional overrides: `RESUME_DATA_DIR`, `RESUME_JD_DIR`, `LOGS_DIR`, filesystem URLs `RESUME_FS_URL` and `JD_FS_URL`, `LATEX_COMPILE_API_URL` (URL of the separately deployed latex-compile-service, default `https://latex-compile.k.0x1f0c.dev`). The latex-compile service lives in its own repo at `latex-compile-service/` (to be extracted) — do not add service code here.
+- HTTP auth is off unless `MCP_AUTH_BASE_URL`, `MCP_AUTH_PASSWORD` and `MCP_AUTH_SECRET` are all set (`interfaces/mcp/auth.py`).
 - Never commit secrets; prefer environment vars for CI. Document new keys in `sample.env`.
 
 ## Code Style (Python)

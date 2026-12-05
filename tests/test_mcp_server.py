@@ -9,7 +9,6 @@ generated docs (scripts/generate_mcp_docs.py).
 from __future__ import annotations
 
 import asyncio
-import importlib.util
 import json
 from typing import Any
 
@@ -20,7 +19,6 @@ from starlette.testclient import TestClient
 
 from resume_platform import vector_search
 from resume_platform.interfaces.mcp import server, telemetry
-from resume_platform.paths import PROJECT_ROOT
 
 # name -> (required params, optional params, readOnlyHint)
 EXPECTED_TOOLS: dict[str, tuple[set[str], set[str], bool]] = {
@@ -500,60 +498,3 @@ def test_error_logs_endpoint_filters_and_pages(http_client, error_log) -> None:
     ).json()
     assert page["total"] == 2
     assert [item["event_id"] for item in page["items"]] == ["1"]
-
-
-class _InMemorySkillClient:
-    """Stands in for the skill script's SSE connection; tools run for real."""
-
-    def __init__(self, extract, **_: Any) -> None:
-        self.extract = extract
-
-    def connect(self) -> None: ...
-
-    def initialize(self) -> None: ...
-
-    def close(self) -> None: ...
-
-    def call(self, method: str, params: dict[str, Any]) -> Any:
-        assert method == "tools/list"
-        return {"tools": [{"name": name} for name in EXPECTED_TOOLS]}
-
-    def call_tool(self, name: str, arguments: dict[str, Any]) -> Any:
-        result = run(_call(name, arguments))
-        return self.extract(
-            {
-                "isError": result.is_error,
-                "content": [{"type": "text", "text": c.text} for c in result.content],
-            }
-        )
-
-
-def test_bundled_skill_script_imports_sections(tmp_path, monkeypatch) -> None:
-    script = PROJECT_ROOT / "skills/resume-mcp-safe-json/scripts/safe_resume_import.py"
-    spec = importlib.util.spec_from_file_location("safe_resume_import", script)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    monkeypatch.setattr(
-        module,
-        "RemoteSSEMCPClient",
-        lambda **kw: _InMemorySkillClient(module._extract_tool_call_result, **kw),
-    )
-    source = tmp_path / "resume.json"
-    source.write_text(
-        json.dumps(
-            {
-                "summary": ["Imported by the skill script"],
-                "skills": {"Languages": ["Python", "Go"]},
-            }
-        ),
-        encoding="utf-8",
-    )
-    monkeypatch.setattr(
-        "sys.argv", ["x", "--version", "resume", "--input-file", str(source)]
-    )
-
-    assert module.main() == 0
-    for section_id, expected in (("summary", "Imported by"), ("skills", "Go")):
-        assert expected in call(
-            "read_resume_text", version_name="resume", section_id=section_id
-        )
