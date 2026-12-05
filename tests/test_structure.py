@@ -83,6 +83,7 @@ FORBIDDEN_IMPORTS = {
         "resume_platform.resume",
         "resume_platform.publishing",
     ],
+    "resume_platform.legacy_import": ["resume_platform.interfaces"],
     "resume_platform.paths": ["resume_platform."],
 }
 

@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Literal
+from urllib.parse import urlparse
 
 from lxml import etree
 
@@ -256,3 +257,39 @@ def from_xml(root: etree._Element) -> Resume:
         ),
         sections=tuple(_section(by_id[section_id]) for section_id in order),
     )
+
+
+#: network -> (domain, path segment that precedes the handle)
+_PROFILE_SITES = {"github": ("github.com", ""), "linkedin": ("linkedin.com", "in")}
+
+
+def profile_handle(network: str, value: str) -> str:
+    """The account name in ``value``, which may be a handle or a profile URL."""
+    raw = value.strip()
+    domain, prefix = _PROFILE_SITES.get(network, ("", ""))
+    if not raw or not domain:
+        return raw
+    parsed = urlparse(raw if "://" in raw else "https://" + raw)
+    if not parsed.netloc.lower().endswith(domain):
+        return raw
+    segments = [part for part in parsed.path.split("/") if part]
+    if not segments:
+        return raw
+    if not prefix:
+        return segments[0]
+    if segments[0].lower() == prefix and len(segments) >= 2:
+        return segments[1]
+    return segments[-1]
+
+
+def profile_url(network: str, value: str) -> str | None:
+    """A profile URL for ``value``, if the network's address form is known."""
+    raw = value.strip()
+    domain, prefix = _PROFILE_SITES.get(network, ("", ""))
+    if "://" in raw:
+        return raw
+    if not domain:
+        return None
+    if domain in raw.lower():
+        return f"https://{raw}"
+    return "/".join(part for part in (f"https://{domain}", prefix, raw) if part)

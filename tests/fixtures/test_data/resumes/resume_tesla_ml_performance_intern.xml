@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<resume lang="en">
+  <header>
+    <first_name>Test</first_name>
+    <last_name>User</last_name>
+    <label>Tesla ML Performance Intern</label>
+    <email>test@example.com</email>
+    <phone>(+1) 555-123-4567</phone>
+    <location>
+      <address>Anytown, USA</address>
+    </location>
+    <profile network="github" username="github-user" url="https://github.com/github-user"/>
+    <profile network="linkedin" username="linkedin-user" url="https://linkedin.com/in/linkedin-user"/>
+  </header>
+  <layout template="awesome-cv">
+    <order>
+      <ref id="summary"/>
+      <ref id="education"/>
+      <ref id="skills"/>
+      <ref id="experience"/>
+    </order>
+  </layout>
+  <summary id="summary" title="Summary">
+    <bullet>Focused on optimizing ML workloads for Tesla Dojo using DeepSeek-based pipelines.</bullet>
+    <bullet>Experienced with distributed training, profiling, and CUDA performance tuning.</bullet>
+  </summary>
+  <education id="education" title="Education">
+    <entry id="ix">
+      <degree>M.S. in Computer Engineering</degree>
+      <institution>UCR</institution>
+      <location>Riverside, CA</location>
+      <start>2024-09</start>
+      <end>2025-12</end>
+      <bullet>Coursework: Machine Learning, High Performance Computing.</bullet>
+    </entry>
+  </education>
+  <skills id="skills" title="Skills">
+    <programming_languages label="Programming">
+      <item>C++</item>
+      <item>Python</item>
+      <item>CUDA</item>
+    </programming_languages>
+    <tools label="Tooling">
+      <item>PyTorch</item>
+      <item>Profilers</item>
+      <item>Distributed Systems</item>
+    </tools>
+  </skills>
+  <experience id="experience" title="Work Experience">
+    <entry id="jz">
+      <position>Performance Intern</position>
+      <company>Tesla</company>
+      <location>Remote</location>
+      <start>2024</start>
+      <bullet>Tuned distributed training runs on simulated Dojo clusters.</bullet>
+      <bullet>Benchmarked parallel compute kernels and optimized communication patterns.</bullet>
+    </entry>
+  </experience>
+</resume>

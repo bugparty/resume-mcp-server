@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<resume lang="en">
+  <header>
+    <first_name>Test</first_name>
+    <last_name>User</last_name>
+    <label>DeepSeek Test Engineer</label>
+    <email>test@example.com</email>
+    <phone>(+1) 555-123-4567</phone>
+    <location>
+      <address>Anytown, USA</address>
+    </location>
+    <profile network="github" username="github-user" url="https://github.com/github-user"/>
+    <profile network="linkedin" username="linkedin-user" url="https://linkedin.com/in/linkedin-user"/>
+  </header>
+  <layout template="awesome-cv">
+    <order>
+      <ref id="summary"/>
+      <ref id="education"/>
+      <ref id="skills"/>
+      <ref id="experience"/>
+    </order>
+  </layout>
+  <summary id="summary" title="Summary">
+    <bullet><b>8+ years of experience</b> tailoring Markdown-driven resumes for AI-assisted workflows.</bullet>
+    <bullet>Experienced with <b>DeepSeek</b>, <b>LangChain</b>, and configurable data pipelines.</bullet>
+  </summary>
+  <education id="education" title="Education">
+    <entry id="ix">
+      <degree>M.S. in Computer Engineering</degree>
+      <institution>UCR</institution>
+      <location>Riverside, CA</location>
+      <start>2024-09</start>
+      <end>2025-12</end>
+      <bullet>Coursework: High Performance Computing, Operating Systems.</bullet>
+    </entry>
+  </education>
+  <skills id="skills" title="Skills">
+    <programming_languages label="Languages">
+      <item>Python</item>
+      <item>Markdown</item>
+      <item>YAML</item>
+    </programming_languages>
+    <group category="Platforms">
+      <item>DeepSeek</item>
+      <item>LangChain</item>
+    </group>
+  </skills>
+  <experience id="experience" title="Work Experience">
+    <entry id="ci">
+      <position>AI Resume Agent</position>
+      <company>Open Source Project</company>
+      <location>Remote</location>
+      <start>2023</start>
+      <end>present</end>
+      <bullet>Built modular resume tooling with configurable data directories.</bullet>
+      <bullet>Automated JD analysis and section tailoring using DeepSeek APIs.</bullet>
+    </entry>
+  </experience>
+</resume>
