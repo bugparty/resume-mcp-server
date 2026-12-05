@@ -24,16 +24,16 @@ section by section, and export polished PDFs.
    the blank template).
 2. `read_resume_text` (whole resume or one section) to see the editable text.
 3. Prefer small edits: `replace_resume_text`, `insert_resume_text`,
-   `delete_resume_text`. Use `update_resume_section` only to rewrite a whole
+   `delete_resume_text`. Use `replace_resume_section` only to rewrite a whole
    section.
 4. `search_resume_entries` finds relevant experience/projects across all
    versions (run `build_vector_index` if `get_vector_index_status` says it is
    stale).
-5. `get_resume_layout` / `set_section_order` / `set_section_visibility`
-   control what is rendered and in what order.
+5. `get_resume_layout` / `set_resume_layout` read and control what is
+   rendered and in what order.
 6. Before exporting, make sure the `header` position and the skills section
-   match the target role, then `render_resume_pdf` (returns a download URL)
-   or `render_resume_to_overleaf`.
+   match the target role, then `export_resume` with format `pdf` or
+   `overleaf` (returns a download URL).
 
 ## Rules
 - Never try to replace the whole resume YAML in one call.
@@ -44,7 +44,7 @@ section by section, and export polished PDFs.
 - Keep content concise and achievement-focused: action verbs, quantified
   results, consistent formatting.
 
-**Section Markdown Format Reference** (for update_resume_section new_content):
+**Section Markdown Format Reference** (for replace_resume_section new_content):
 
 Header Section:
     ## Header

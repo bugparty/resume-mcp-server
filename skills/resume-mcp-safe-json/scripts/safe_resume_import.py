@@ -747,7 +747,7 @@ def main() -> int:
                     continue
 
                 _ = client.call_tool(
-                    "update_resume_section",
+                    "replace_resume_section",
                     {
                         "version_name": args.version,
                         "section_id": section_id,
@@ -756,7 +756,8 @@ def main() -> int:
                 )
                 section_path = f"{args.version}/{section_id}"
                 readback = client.call_tool(
-                    "read_resume_text", {"target_path": section_path}
+                    "read_resume_text",
+                    {"version_name": args.version, "section_id": section_id},
                 )
                 _check_readback_not_empty(readback, section_path)
                 updated.append(section_id)

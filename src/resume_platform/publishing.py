@@ -12,6 +12,7 @@ import time
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Literal
 from urllib.parse import quote
 
 from fs.copy import copy_fs
@@ -25,6 +26,7 @@ from resume_platform.resume_renderer import compile_tex_remote, render_resume
 
 OUTPUT_URI_PREFIX = "data://resumes/output/"
 MAIN_TEX = "main.tex"
+ExportFormat = Literal["pdf", "overleaf"]
 
 
 @dataclass(frozen=True)
@@ -119,7 +121,7 @@ def publish_pdf(version_name: str) -> dict[str, str]:
     return {
         "public_url": public_url,
         "filename": artifact.filename,
-        "pdf_path": artifact.uri,
+        "output_path": artifact.uri,
         "latex_assets_dir": artifact.latex_assets_uri,
     }
 
@@ -136,6 +138,15 @@ def publish_overleaf(version_name: str) -> dict[str, str]:
         "overleaf_url": f"https://www.overleaf.com/docs?snip_uri={quote(public_url, safe='')}",
         "public_url": public_url,
         "filename": artifact.filename,
-        "zip_path": artifact.uri,
+        "output_path": artifact.uri,
         "latex_assets_dir": artifact.latex_assets_uri,
     }
+
+
+def publish(version_name: str, format: ExportFormat) -> dict[str, str]:
+    """Build and upload a version in the requested format."""
+    if format == "pdf":
+        return publish_pdf(version_name)
+    if format == "overleaf":
+        return publish_overleaf(version_name)
+    raise ValueError(f"Unknown export format '{format}'. Use 'pdf' or 'overleaf'.")

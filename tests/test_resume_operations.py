@@ -12,7 +12,7 @@ from resume_platform.resume.editing import (
     replace_text,
     update_section,
 )
-from resume_platform.resume.layout import set_section_order
+from resume_platform.resume.layout import set_layout
 from resume_platform.resume.repository import SectionNotFoundError, list_versions
 from resume_platform.resume.versions import create_version
 from resume_platform.resume.views import read_resume_text, render_resume_markdown
@@ -67,7 +67,7 @@ class TestResumeOperationsE2E2(unittest.TestCase):
         self.assertIn("Did you mean 'experience'?", str(ctx.exception))
 
     def test_load_complete_resume_respects_section_order(self):
-        set_section_order(self.version, ["skills", "summary", "experience"])
+        set_layout(self.version, order=["skills", "summary", "experience"])
 
         rendered = render_resume_markdown(self.version)
         self.assertIn("## Technical Skills", rendered)

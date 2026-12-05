@@ -60,27 +60,49 @@ def test_layout_defaults_to_empty() -> None:
     assert layout.get_layout("resume") == {"section_order": [], "section_disabled": {}}
 
 
-def test_hide_and_show_section() -> None:
-    hidden = layout.set_section_visibility("resume", "summary", False)
+def test_hide_and_show_sections() -> None:
+    hidden = layout.set_layout("resume", hidden=["summary"])
     assert hidden["section_disabled"] == {"summary": True}
     assert "## Summary" not in views.render_resume_markdown("resume")
 
-    shown = layout.set_section_visibility("resume", "summary", True)
+    shown = layout.set_layout("resume", hidden=[])
     assert shown["section_disabled"] == {}
     assert "## Summary" in views.render_resume_markdown("resume")
 
 
-def test_visibility_of_unknown_section_fails() -> None:
-    with pytest.raises(repository.SectionNotFoundError):
-        layout.set_section_visibility("resume", "nope", False)
-
-
-def test_set_section_order_reports_skipped_ids() -> None:
-    result = layout.set_section_order("resume", ["skills", "bogus", "summary"])
+def test_order_only_keeps_hidden_sections() -> None:
+    layout.set_layout("resume", hidden=["education"])
+    result = layout.set_layout("resume", order=["skills", "summary"])
     assert result["section_order"] == ["skills", "summary"]
-    assert result["skipped_ids"] == ["bogus"]
+    assert result["section_disabled"] == {"education": True}
     rendered = views.render_resume_markdown("resume")
     assert rendered.index("## Skills") < rendered.index("## Summary")
+
+
+def test_empty_order_restores_document_order() -> None:
+    layout.set_layout("resume", order=["skills", "summary"])
+    assert layout.set_layout("resume", order=[])["section_order"] == []
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [{"order": ["skills", "nope"]}, {"order": ["skills"], "hidden": ["nope"]}],
+)
+def test_unknown_id_raises_and_saves_nothing(changes) -> None:
+    before = layout.get_layout("resume")
+    with pytest.raises(repository.SectionNotFoundError):
+        layout.set_layout("resume", **changes)
+    assert layout.get_layout("resume") == before
+
+
+def test_header_cannot_be_reordered_or_hidden() -> None:
+    with pytest.raises(ValueError, match="always renders first"):
+        layout.set_layout("resume", order=["header", "skills"])
+
+
+def test_set_layout_requires_a_change() -> None:
+    with pytest.raises(ValueError, match="order.*hidden"):
+        layout.set_layout("resume")
 
 
 def test_apply_layout_orders_then_appends_and_filters() -> None:
@@ -93,7 +115,7 @@ def test_apply_layout_orders_then_appends_and_filters() -> None:
 
 
 def test_list_sections_includes_header_and_hints() -> None:
-    layout.set_section_visibility("resume", "education", False)
+    layout.set_layout("resume", hidden=["education"])
     sections = views.list_sections("resume")
     ids = [s["id"] for s in sections]
     assert ids[0] == "header"

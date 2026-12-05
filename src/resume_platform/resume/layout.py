@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from .repository import find_section, load_resume, save_resume, section_ids
+from .repository import find_section, load_resume, save_resume
 
 
 def _style(data: dict[str, Any]) -> dict[str, Any]:
@@ -61,45 +61,37 @@ def get_layout(version_name: str) -> dict[str, Any]:
     return _layout_from_style(_style(load_resume(version_name)))
 
 
-def set_section_visibility(
-    version_name: str, section_id: str, enabled: bool
+def set_layout(
+    version_name: str,
+    order: list[str] | None = None,
+    hidden: list[str] | None = None,
 ) -> dict[str, Any]:
-    """Show or hide one section; returns the updated layout."""
+    """Set the section order and/or the hidden sections of a version.
+
+    An omitted argument leaves that part unchanged; an empty list clears it.
+    Every id is checked first, so a bad one means nothing is saved.
+    """
+    if order is None and hidden is None:
+        raise ValueError("Nothing to change: pass `order`, `hidden` or both.")
     data = load_resume(version_name)
-    find_section(data, section_id, version_name=version_name)
+    for section_id in [*(order or []), *(hidden or [])]:
+        if section_id == "header":
+            raise ValueError(
+                "'header' always renders first and cannot be reordered or hidden."
+            )
+        find_section(data, section_id, version_name=version_name)
 
     style = _style(data)
-    disabled = _layout_from_style(style)["section_disabled"]
-    if enabled:
-        disabled.pop(section_id, None)
-    else:
-        disabled[section_id] = True
-
-    if disabled:
-        style["section_disabled"] = disabled
-    else:
-        style.pop("section_disabled", None)
+    changes: dict[str, Any] = {}
+    if order is not None:
+        changes["section_order"] = list(order)
+    if hidden is not None:
+        changes["section_disabled"] = dict.fromkeys(hidden, True)
+    for key, value in changes.items():
+        if value:
+            style[key] = value
+        else:
+            style.pop(key, None)
     data["style"] = style
     save_resume(version_name, data)
     return _layout_from_style(style)
-
-
-def set_section_order(version_name: str, order: list[str]) -> dict[str, Any]:
-    """Set the preferred section order.
-
-    Unknown ids are dropped and reported in ``skipped_ids``; sections not
-    mentioned keep their document order after the listed ones.
-    """
-    data = load_resume(version_name)
-    known = set(section_ids(data))
-    kept = [sid for sid in order if sid in known]
-    skipped = [sid for sid in order if sid not in known]
-
-    style = _style(data)
-    if kept:
-        style["section_order"] = kept
-    else:
-        style.pop("section_order", None)
-    data["style"] = style
-    save_resume(version_name, data)
-    return {**_layout_from_style(style), "skipped_ids": skipped}

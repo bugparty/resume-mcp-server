@@ -75,7 +75,7 @@ def test_publish_pdf(s3, frozen_time, compile_calls) -> None:
     assert result == {
         "public_url": f"https://cdn.example.com/base/resumes/{filename}",
         "filename": filename,
-        "pdf_path": f"data://resumes/output/{filename}",
+        "output_path": f"data://resumes/output/{filename}",
         "latex_assets_dir": f"data://resumes/output/resume_{frozen_time}_latex",
     }
     assert s3.objects[("bucket", f"resumes/{filename}")] == FAKE_PDF
@@ -101,7 +101,7 @@ def test_publish_overleaf(s3, frozen_time) -> None:
         "overleaf_url": f"https://www.overleaf.com/docs?snip_uri={quote(public_url, safe='')}",
         "public_url": public_url,
         "filename": filename,
-        "zip_path": f"data://resumes/output/{filename}",
+        "output_path": f"data://resumes/output/{filename}",
         "latex_assets_dir": f"data://resumes/output/resume_{frozen_time}_latex",
     }
     zip_bytes = s3.objects[("bucket", f"resumes/{filename}")]

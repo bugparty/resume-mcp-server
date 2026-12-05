@@ -53,10 +53,10 @@ whole resume.
 |---|---|
 | Versions | `list_resume_versions`, `create_resume_version`, `copy_resume_version`, `delete_resume_version` |
 | Reading | `load_complete_resume`, `list_resume_sections`, `read_resume_text` |
-| Editing | `replace_resume_text`, `insert_resume_text`, `delete_resume_text`, `update_resume_section` |
-| Layout | `get_resume_layout`, `set_section_visibility`, `set_section_order` |
+| Editing | `replace_resume_text`, `insert_resume_text`, `delete_resume_text`, `replace_resume_section` |
+| Layout | `get_resume_layout`, `set_resume_layout` |
 | Search | `search_resume_entries`, `build_vector_index`, `get_vector_index_status` |
-| Rendering | `render_resume_pdf`, `render_resume_to_overleaf` |
+| Export | `export_resume` |
 | Help | `get_resume_yaml_format`, `diagnose_filesystems` |
 
 Full parameter reference: [docs/mcp_tools.md](docs/mcp_tools.md) (generated

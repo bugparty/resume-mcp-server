@@ -9,6 +9,7 @@ generated docs (scripts/generate_mcp_docs.py).
 from __future__ import annotations
 
 import asyncio
+import importlib.util
 import json
 from typing import Any
 
@@ -19,6 +20,7 @@ from starlette.testclient import TestClient
 
 from resume_platform import vector_search
 from resume_platform.interfaces.mcp import server, telemetry
+from resume_platform.paths import PROJECT_ROOT
 
 # name -> (required params, optional params, readOnlyHint)
 EXPECTED_TOOLS: dict[str, tuple[set[str], set[str], bool]] = {
@@ -41,14 +43,13 @@ EXPECTED_TOOLS: dict[str, tuple[set[str], set[str], bool]] = {
         False,
     ),
     "delete_resume_text": ({"version_name", "old_text"}, {"section_id"}, False),
-    "update_resume_section": (
+    "replace_resume_section": (
         {"version_name", "section_id", "new_content"},
         set(),
         False,
     ),
     "get_resume_layout": ({"version_name"}, set(), True),
-    "set_section_visibility": ({"version_name", "section_id"}, {"enabled"}, False),
-    "set_section_order": ({"version_name", "order"}, set(), False),
+    "set_resume_layout": ({"version_name"}, {"order", "hidden"}, False),
     "build_vector_index": (set(), {"force_rebuild"}, False),
     "search_resume_entries": (
         {"query"},
@@ -56,8 +57,7 @@ EXPECTED_TOOLS: dict[str, tuple[set[str], set[str], bool]] = {
         True,
     ),
     "get_vector_index_status": (set(), set(), True),
-    "render_resume_pdf": ({"version_name"}, set(), False),
-    "render_resume_to_overleaf": ({"version_name"}, set(), False),
+    "export_resume": ({"version_name", "format"}, set(), False),
     "get_resume_yaml_format": (set(), set(), True),
     "diagnose_filesystems": (set(), set(), True),
 }
@@ -131,7 +131,7 @@ def test_destructive_tools_are_flagged() -> None:
 
     tools = {tool.name: tool for tool in run(list_tools())}
     assert tools["delete_resume_version"].annotations.destructiveHint is True
-    assert tools["render_resume_pdf"].annotations.openWorldHint is True
+    assert tools["export_resume"].annotations.openWorldHint is True
 
 
 # --- versions -----------------------------------------------------------------
@@ -248,9 +248,9 @@ def test_editing_errors() -> None:
     )
 
 
-def test_update_resume_section() -> None:
+def test_replace_resume_section() -> None:
     message = call(
-        "update_resume_section",
+        "replace_resume_section",
         version_name="resume",
         section_id="summary",
         new_content="## Summary\n- Rewritten via MCP",
@@ -261,12 +261,24 @@ def test_update_resume_section() -> None:
     )
 
     error = call_error(
-        "update_resume_section",
+        "replace_resume_section",
         version_name="resume",
         section_id="summary",
         new_content="## Summary\n- a\n\n## Skills\n- Python: x",
     )
     assert "only one section at a time" in error
+
+
+def test_replace_header_section_keeps_omitted_keys() -> None:
+    call(
+        "replace_resume_section",
+        version_name="resume",
+        section_id="header",
+        new_content="## Header\nposition: Staff Engineer",
+    )
+    header = call("read_resume_text", version_name="resume", section_id="header")
+    assert "position: Staff Engineer" in header
+    assert "first_name:" in header
 
 
 # --- layout -------------------------------------------------------------------
@@ -278,21 +290,16 @@ def test_layout_tools() -> None:
         "section_order": [],
         "section_disabled": {},
     }
-    hidden = call(
-        "set_section_visibility",
+    updated = call(
+        "set_resume_layout",
         version_name="resume",
-        section_id="summary",
-        enabled=False,
+        order=["skills"],
+        hidden=["summary"],
     )
-    assert hidden["section_disabled"] == {"summary": True}
+    assert updated["section_order"] == ["skills"]
+    assert updated["section_disabled"] == {"summary": True}
     assert "## Summary" not in call("load_complete_resume", version_name="resume")
-
-    ordered = call("set_section_order", version_name="resume", order=["skills", "nope"])
-    assert ordered["section_order"] == ["skills"]
-    assert ordered["skipped_ids"] == ["nope"]
-    assert call("get_resume_layout", version_name="resume")["section_order"] == [
-        "skills"
-    ]
+    assert call("get_resume_layout", version_name="resume") == updated
 
 
 # --- index invalidation -------------------------------------------------------
@@ -307,11 +314,11 @@ def test_write_tools_mark_vector_index_stale(monkeypatch) -> None:
     assert reasons == []
 
     call("copy_resume_version", source_version="resume", target_version="x")
-    call("set_section_order", version_name="x", order=["skills"])
-    assert reasons == ["copy_resume_version", "set_section_order"]
+    call("set_resume_layout", version_name="x", order=["skills"])
+    assert reasons == ["copy_resume_version", "set_resume_layout"]
 
     call_error("delete_resume_version", version_name="resume")
-    assert reasons == ["copy_resume_version", "set_section_order"]
+    assert reasons == ["copy_resume_version", "set_resume_layout"]
 
 
 def test_search_tools_delegate_to_vector_search(monkeypatch) -> None:
@@ -344,21 +351,20 @@ def test_search_tools_delegate_to_vector_search(monkeypatch) -> None:
 # --- rendering, help, diagnostics ---------------------------------------------
 
 
-def test_render_tools_delegate_to_publishing(monkeypatch) -> None:
+def test_export_resume_delegates_to_publishing(monkeypatch) -> None:
     from resume_platform import publishing
 
-    monkeypatch.setattr(
-        publishing, "publish_pdf", lambda v: {"public_url": f"u/{v}.pdf"}
-    )
+    monkeypatch.setattr(publishing, "publish_pdf", lambda v: {"public_url": f"p/{v}"})
     monkeypatch.setattr(
         publishing, "publish_overleaf", lambda v: {"overleaf_url": f"o/{v}"}
     )
-    assert call("render_resume_pdf", version_name="resume") == {
-        "public_url": "u/resume.pdf"
+    assert call("export_resume", version_name="resume", format="pdf") == {
+        "public_url": "p/resume"
     }
-    assert call("render_resume_to_overleaf", version_name="resume") == {
+    assert call("export_resume", version_name="resume", format="overleaf") == {
         "overleaf_url": "o/resume"
     }
+    assert "format" in call_error("export_resume", version_name="resume", format="docx")
 
 
 def test_help_and_diagnostics() -> None:
@@ -494,3 +500,60 @@ def test_error_logs_endpoint_filters_and_pages(http_client, error_log) -> None:
     ).json()
     assert page["total"] == 2
     assert [item["event_id"] for item in page["items"]] == ["1"]
+
+
+class _InMemorySkillClient:
+    """Stands in for the skill script's SSE connection; tools run for real."""
+
+    def __init__(self, extract, **_: Any) -> None:
+        self.extract = extract
+
+    def connect(self) -> None: ...
+
+    def initialize(self) -> None: ...
+
+    def close(self) -> None: ...
+
+    def call(self, method: str, params: dict[str, Any]) -> Any:
+        assert method == "tools/list"
+        return {"tools": [{"name": name} for name in EXPECTED_TOOLS]}
+
+    def call_tool(self, name: str, arguments: dict[str, Any]) -> Any:
+        result = run(_call(name, arguments))
+        return self.extract(
+            {
+                "isError": result.is_error,
+                "content": [{"type": "text", "text": c.text} for c in result.content],
+            }
+        )
+
+
+def test_bundled_skill_script_imports_sections(tmp_path, monkeypatch) -> None:
+    script = PROJECT_ROOT / "skills/resume-mcp-safe-json/scripts/safe_resume_import.py"
+    spec = importlib.util.spec_from_file_location("safe_resume_import", script)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    monkeypatch.setattr(
+        module,
+        "RemoteSSEMCPClient",
+        lambda **kw: _InMemorySkillClient(module._extract_tool_call_result, **kw),
+    )
+    source = tmp_path / "resume.json"
+    source.write_text(
+        json.dumps(
+            {
+                "summary": ["Imported by the skill script"],
+                "skills": {"Languages": ["Python", "Go"]},
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(
+        "sys.argv", ["x", "--version", "resume", "--input-file", str(source)]
+    )
+
+    assert module.main() == 0
+    for section_id, expected in (("summary", "Imported by"), ("skills", "Go")):
+        assert expected in call(
+            "read_resume_text", version_name="resume", section_id=section_id
+        )

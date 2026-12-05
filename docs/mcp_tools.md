@@ -127,12 +127,13 @@ Delete one exact text snippet from the resume text view.
 | `old_text` | string | yes | Exact snippet to delete; must match exactly once. |
 | `section_id` | string \| null | no | Section id to target one section; omit to target the whole-resume text view. (default `None`) |
 
-### `update_resume_section`
+### `replace_resume_section`
 
 _writes_
 
-Rewrite one whole section from Markdown. Prefer the text tools for
-small edits. Only one section can be updated per call.
+Replace one whole section with new Markdown; anything left out is
+removed. Exception: for 'header', keys are merged and omitted keys are
+kept. Prefer the text tools for small edits. Only one section per call.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
@@ -152,28 +153,18 @@ Get the section order and hidden sections used when rendering.
 |---|---|---|---|
 | `version_name` | string | yes | Resume version name without .yaml, e.g. 'resume'. |
 
-### `set_section_visibility`
+### `set_resume_layout`
 
 _writes_
 
-Show or hide a section when rendering. Returns the updated layout.
+Set which sections render and in what order. Pass `order`, `hidden` or
+both; 'header' cannot be listed. Returns the updated layout.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
 | `version_name` | string | yes | Resume version name without .yaml, e.g. 'resume'. |
-| `section_id` | string | yes | Section id, e.g. 'header', 'summary', 'skills', 'experience'. See list_resume_sections. |
-| `enabled` | boolean | no | True to show, False to hide. (default `True`) |
-
-### `set_section_order`
-
-_writes_
-
-Set the rendering order of sections. Returns the updated layout.
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `version_name` | string | yes | Resume version name without .yaml, e.g. 'resume'. |
-| `order` | string[] | yes | Section ids in the desired order. Unknown ids are skipped; unlisted sections follow in their current order. |
+| `order` | string[] \| null | no | Section ids in the desired order; unlisted sections follow in document order, [] restores it. Omit to leave unchanged. (default `None`) |
+| `hidden` | string[] \| null | no | The complete list of hidden section ids; [] shows everything. Omit to leave unchanged. (default `None`) |
 
 ## Semantic search
 
@@ -206,32 +197,21 @@ _read-only_
 
 Report whether the semantic index exists and is up to date.
 
-## Rendering
+## Export
 
-### `render_resume_pdf`
+### `export_resume`
 
 _writes, external services_
 
-Compile a resume version to PDF, upload it, and return a download link.
+Export a resume version, upload it, and return a download link.
 
-Returns `public_url`, `filename`, `pdf_path` and `latex_assets_dir`.
+Returns `public_url`, `filename`, `output_path` and `latex_assets_dir`;
+'overleaf' also returns `overleaf_url`.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
 | `version_name` | string | yes | Resume version name without .yaml, e.g. 'resume'. |
-
-### `render_resume_to_overleaf`
-
-_writes, external services_
-
-Export a resume version as a LaTeX project and return an Overleaf link.
-
-Returns `overleaf_url`, `public_url`, `filename`, `zip_path` and
-`latex_assets_dir`.
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `version_name` | string | yes | Resume version name without .yaml, e.g. 'resume'. |
+| `format` | `pdf` \| `overleaf` | yes | 'pdf' compiles a PDF; 'overleaf' packages the LaTeX project and returns an Overleaf link. |
 
 ## Help & diagnostics
 

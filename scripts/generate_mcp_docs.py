@@ -36,15 +36,15 @@ SECTIONS = {
         "replace_resume_text",
         "insert_resume_text",
         "delete_resume_text",
-        "update_resume_section",
+        "replace_resume_section",
     ],
-    "Layout": ["get_resume_layout", "set_section_visibility", "set_section_order"],
+    "Layout": ["get_resume_layout", "set_resume_layout"],
     "Semantic search": [
         "build_vector_index",
         "search_resume_entries",
         "get_vector_index_status",
     ],
-    "Rendering": ["render_resume_pdf", "render_resume_to_overleaf"],
+    "Export": ["export_resume"],
     "Help & diagnostics": [
         "get_resume_yaml_format",
         "diagnose_filesystems",

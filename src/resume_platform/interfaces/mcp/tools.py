@@ -162,7 +162,7 @@ def delete_resume_text(
     return editing.delete_text(version_name, old_text, section_id)
 
 
-def update_resume_section(
+def replace_resume_section(
     version_name: VersionName,
     section_id: SectionId,
     new_content: Annotated[
@@ -173,8 +173,9 @@ def update_resume_section(
         ),
     ],
 ) -> str:
-    """Rewrite one whole section from Markdown. Prefer the text tools for
-    small edits. Only one section can be updated per call."""
+    """Replace one whole section with new Markdown; anything left out is
+    removed. Exception: for 'header', keys are merged and omitted keys are
+    kept. Prefer the text tools for small edits. Only one section per call."""
     return editing.update_section(version_name, section_id, new_content)
 
 
@@ -186,31 +187,27 @@ def get_resume_layout(version_name: VersionName) -> dict[str, Any]:
     return {"version_name": version_name, **layout.get_layout(version_name)}
 
 
-def set_section_visibility(
-    version_name: VersionName,
-    section_id: SectionId,
-    enabled: Annotated[bool, Field(description="True to show, False to hide.")] = True,
-) -> dict[str, Any]:
-    """Show or hide a section when rendering. Returns the updated layout."""
-    result = layout.set_section_visibility(version_name, section_id, enabled)
-    return {"version_name": version_name, **result}
-
-
-def set_section_order(
+def set_resume_layout(
     version_name: VersionName,
     order: Annotated[
-        list[str],
+        list[str] | None,
         Field(
-            description="Section ids in the desired order. Unknown ids are "
-            "skipped; unlisted sections follow in their current order."
+            description="Section ids in the desired order; unlisted sections "
+            "follow in document order, [] restores it. Omit to leave unchanged."
         ),
-    ],
+    ] = None,
+    hidden: Annotated[
+        list[str] | None,
+        Field(
+            description="The complete list of hidden section ids; [] shows "
+            "everything. Omit to leave unchanged."
+        ),
+    ] = None,
 ) -> dict[str, Any]:
-    """Set the rendering order of sections. Returns the updated layout."""
-    return {
-        "version_name": version_name,
-        **layout.set_section_order(version_name, order),
-    }
+    """Set which sections render and in what order. Pass `order`, `hidden` or
+    both; 'header' cannot be listed. Returns the updated layout."""
+    result = layout.set_layout(version_name, order, hidden)
+    return {"version_name": version_name, **result}
 
 
 # --- Semantic search ----------------------------------------------------------
@@ -245,24 +242,25 @@ def get_vector_index_status() -> dict[str, Any]:
     return vector_search.get_index_status()
 
 
-# --- Rendering ----------------------------------------------------------------
+# --- Export -------------------------------------------------------------------
 
 
-def render_resume_pdf(version_name: VersionName) -> dict[str, str]:
-    """Compile a resume version to PDF, upload it, and return a download link.
+def export_resume(
+    version_name: VersionName,
+    format: Annotated[
+        publishing.ExportFormat,
+        Field(
+            description="'pdf' compiles a PDF; 'overleaf' packages the LaTeX "
+            "project and returns an Overleaf link."
+        ),
+    ],
+) -> dict[str, str]:
+    """Export a resume version, upload it, and return a download link.
 
-    Returns `public_url`, `filename`, `pdf_path` and `latex_assets_dir`.
+    Returns `public_url`, `filename`, `output_path` and `latex_assets_dir`;
+    'overleaf' also returns `overleaf_url`.
     """
-    return publishing.publish_pdf(version_name)
-
-
-def render_resume_to_overleaf(version_name: VersionName) -> dict[str, str]:
-    """Export a resume version as a LaTeX project and return an Overleaf link.
-
-    Returns `overleaf_url`, `public_url`, `filename`, `zip_path` and
-    `latex_assets_dir`.
-    """
-    return publishing.publish_overleaf(version_name)
+    return publishing.publish(version_name, format)
 
 
 # --- Help & diagnostics -------------------------------------------------------
@@ -363,18 +361,16 @@ TOOLS: tuple[ToolSpec, ...] = (
     _write(replace_resume_text),
     _write(insert_resume_text),
     _write(delete_resume_text),
-    _write(update_resume_section),
+    _write(replace_resume_section),
     # layout
     _read(get_resume_layout),
-    _write(set_section_visibility),
-    _write(set_section_order),
+    _write(set_resume_layout),
     # search
     ToolSpec(build_vector_index, read_only=False),
     _read(search_resume_entries),
     _read(get_vector_index_status),
-    # rendering
-    ToolSpec(render_resume_pdf, read_only=False, open_world=True),
-    ToolSpec(render_resume_to_overleaf, read_only=False, open_world=True),
+    # export
+    ToolSpec(export_resume, read_only=False, open_world=True),
     # help & diagnostics
     _read(get_resume_yaml_format),
     _read(diagnose_filesystems),
