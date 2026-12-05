@@ -1,0 +1,492 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  A resume version. Content is described by meaning, not by how a template
+  prints it. Ids, the order list and dates are checked here; the server also
+  checks that every section is listed in layout/order and that a semantic
+  section (summary, experience, ...) appears once with id equal to its name.
+-->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+
+  <xs:element name="resume">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="meta" type="meta" minOccurs="0"/>
+        <xs:element name="header" type="header"/>
+        <xs:element name="layout" type="layout">
+          <xs:unique name="refId">
+            <xs:selector xpath="order/ref"/>
+            <xs:field xpath="@id"/>
+          </xs:unique>
+        </xs:element>
+        <xs:choice minOccurs="0" maxOccurs="unbounded">
+          <xs:element name="summary" type="bulletSection"/>
+          <xs:element name="experience" type="experienceSection">
+            <xs:unique name="experienceEntryId">
+              <xs:selector xpath="entry"/>
+              <xs:field xpath="@id"/>
+            </xs:unique>
+          </xs:element>
+          <xs:element name="volunteering" type="volunteeringSection">
+            <xs:unique name="volunteeringEntryId">
+              <xs:selector xpath="entry"/>
+              <xs:field xpath="@id"/>
+            </xs:unique>
+          </xs:element>
+          <xs:element name="projects" type="projectsSection">
+            <xs:unique name="projectsEntryId">
+              <xs:selector xpath="entry"/>
+              <xs:field xpath="@id"/>
+            </xs:unique>
+          </xs:element>
+          <xs:element name="education" type="educationSection">
+            <xs:unique name="educationEntryId">
+              <xs:selector xpath="entry"/>
+              <xs:field xpath="@id"/>
+            </xs:unique>
+          </xs:element>
+          <xs:element name="skills" type="skillsSection"/>
+          <xs:element name="certifications" type="certificationsSection">
+            <xs:unique name="certId">
+              <xs:selector xpath="cert"/>
+              <xs:field xpath="@id"/>
+            </xs:unique>
+          </xs:element>
+          <xs:element name="awards" type="awardsSection">
+            <xs:unique name="awardId">
+              <xs:selector xpath="award"/>
+              <xs:field xpath="@id"/>
+            </xs:unique>
+          </xs:element>
+          <xs:element name="publications" type="publicationsSection">
+            <xs:unique name="publicationId">
+              <xs:selector xpath="publication"/>
+              <xs:field xpath="@id"/>
+            </xs:unique>
+          </xs:element>
+          <xs:element name="languages" type="languagesSection"/>
+          <xs:element name="interests" type="interestsSection"/>
+          <xs:element name="list" type="bulletSection"/>
+          <xs:element name="entries" type="entriesSection">
+            <xs:unique name="genericEntryId">
+              <xs:selector xpath="entry"/>
+              <xs:field xpath="@id"/>
+            </xs:unique>
+          </xs:element>
+        </xs:choice>
+      </xs:sequence>
+      <xs:attribute name="lang" type="xs:language" use="required"/>
+    </xs:complexType>
+    <xs:key name="sectionId">
+      <xs:selector xpath="summary|experience|volunteering|projects|education|skills|certifications|awards|publications|languages|interests|list|entries"/>
+      <xs:field xpath="@id"/>
+    </xs:key>
+    <xs:keyref name="orderRefersToSection" refer="sectionId">
+      <xs:selector xpath="layout/order/ref"/>
+      <xs:field xpath="@id"/>
+    </xs:keyref>
+  </xs:element>
+
+  <!-- Simple values -->
+
+  <xs:simpleType name="sectionIdType">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="[a-z][a-z0-9_]*"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="recordId">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="[a-z][a-z0-9]"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="date">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="[0-9]{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?)?"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="present">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="present"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="endDate">
+    <xs:union memberTypes="date present"/>
+  </xs:simpleType>
+
+  <xs:simpleType name="status">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="draft"/>
+      <xs:enumeration value="applied"/>
+      <xs:enumeration value="interviewing"/>
+      <xs:enumeration value="offer"/>
+      <xs:enumeration value="rejected"/>
+      <xs:enumeration value="withdrawn"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="fluency">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="native"/>
+      <xs:enumeration value="fluent"/>
+      <xs:enumeration value="professional"/>
+      <xs:enumeration value="conversational"/>
+      <xs:enumeration value="basic"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <!-- Inline formatting: b, i, code and a href; no link inside a link. -->
+
+  <xs:complexType name="inline" mixed="true">
+    <xs:choice minOccurs="0" maxOccurs="unbounded">
+      <xs:element name="b" type="inline"/>
+      <xs:element name="i" type="inline"/>
+      <xs:element name="code" type="inline"/>
+      <xs:element name="a" type="link"/>
+    </xs:choice>
+  </xs:complexType>
+
+  <xs:complexType name="linkText" mixed="true">
+    <xs:choice minOccurs="0" maxOccurs="unbounded">
+      <xs:element name="b" type="linkText"/>
+      <xs:element name="i" type="linkText"/>
+      <xs:element name="code" type="linkText"/>
+    </xs:choice>
+  </xs:complexType>
+
+  <xs:complexType name="link" mixed="true">
+    <xs:complexContent>
+      <xs:extension base="linkText">
+        <xs:attribute name="href" type="xs:string" use="required"/>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+
+  <!-- meta, header, layout -->
+
+  <xs:complexType name="meta">
+    <xs:all>
+      <xs:element name="created" type="xs:dateTime" minOccurs="0"/>
+      <xs:element name="modified" type="xs:dateTime" minOccurs="0"/>
+      <xs:element name="company" type="xs:string" minOccurs="0"/>
+      <xs:element name="role" type="xs:string" minOccurs="0"/>
+      <xs:element name="job_url" type="xs:anyURI" minOccurs="0"/>
+      <xs:element name="status" type="status" minOccurs="0"/>
+      <xs:element name="applied_date" type="xs:date" minOccurs="0"/>
+      <xs:element name="contact" type="contact" minOccurs="0"/>
+      <xs:element name="notes" type="xs:string" minOccurs="0"/>
+      <xs:element name="jd" type="jd" minOccurs="0"/>
+    </xs:all>
+  </xs:complexType>
+
+  <xs:complexType name="contact">
+    <xs:all>
+      <xs:element name="name" type="xs:string" minOccurs="0"/>
+      <xs:element name="email" type="xs:string" minOccurs="0"/>
+      <xs:element name="phone" type="xs:string" minOccurs="0"/>
+      <xs:element name="url" type="xs:string" minOccurs="0"/>
+    </xs:all>
+  </xs:complexType>
+
+  <xs:complexType name="jd">
+    <xs:simpleContent>
+      <xs:extension base="xs:string"/>
+    </xs:simpleContent>
+  </xs:complexType>
+
+  <xs:complexType name="header">
+    <xs:sequence>
+      <xs:element name="first_name" type="xs:string"/>
+      <xs:element name="last_name" type="xs:string"/>
+      <xs:element name="label" type="xs:string" minOccurs="0"/>
+      <xs:element name="email" type="xs:string" minOccurs="0"/>
+      <xs:element name="phone" type="xs:string" minOccurs="0"/>
+      <xs:element name="url" type="xs:string" minOccurs="0"/>
+      <xs:element name="image" type="xs:string" minOccurs="0"/>
+      <xs:element name="location" type="location" minOccurs="0"/>
+      <xs:element name="profile" type="profile" minOccurs="0" maxOccurs="unbounded"/>
+      <xs:element name="quote" type="xs:string" minOccurs="0"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="location">
+    <xs:all>
+      <xs:element name="address" type="xs:string" minOccurs="0"/>
+      <xs:element name="postal_code" type="xs:string" minOccurs="0"/>
+      <xs:element name="city" type="xs:string" minOccurs="0"/>
+      <xs:element name="region" type="xs:string" minOccurs="0"/>
+      <xs:element name="country_code" type="xs:string" minOccurs="0"/>
+    </xs:all>
+  </xs:complexType>
+
+  <xs:complexType name="profile">
+    <xs:attribute name="network" type="xs:string" use="required"/>
+    <xs:attribute name="username" type="xs:string"/>
+    <xs:attribute name="url" type="xs:string"/>
+  </xs:complexType>
+
+  <xs:complexType name="layout">
+    <xs:sequence>
+      <xs:element name="order">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="ref" minOccurs="0" maxOccurs="unbounded">
+              <xs:complexType>
+                <xs:attribute name="id" type="sectionIdType" use="required"/>
+              </xs:complexType>
+            </xs:element>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="option" minOccurs="0" maxOccurs="unbounded">
+        <xs:complexType>
+          <xs:attribute name="name" type="xs:string" use="required"/>
+          <xs:attribute name="value" type="xs:string" use="required"/>
+        </xs:complexType>
+      </xs:element>
+    </xs:sequence>
+    <xs:attribute name="template" type="xs:string" use="required"/>
+  </xs:complexType>
+
+  <!-- Sections -->
+
+  <xs:attributeGroup name="section">
+    <xs:attribute name="id" type="sectionIdType" use="required"/>
+    <xs:attribute name="title" type="xs:string" use="required"/>
+    <xs:attribute name="hidden" type="xs:boolean"/>
+  </xs:attributeGroup>
+
+  <xs:complexType name="bulletSection">
+    <xs:sequence>
+      <xs:element name="bullet" type="inline" maxOccurs="unbounded"/>
+    </xs:sequence>
+    <xs:attributeGroup ref="section"/>
+  </xs:complexType>
+
+  <xs:complexType name="experienceSection">
+    <xs:sequence>
+      <xs:element name="entry" type="experienceEntry" minOccurs="0" maxOccurs="unbounded"/>
+    </xs:sequence>
+    <xs:attributeGroup ref="section"/>
+  </xs:complexType>
+
+  <xs:complexType name="experienceEntry">
+    <xs:sequence>
+      <xs:element name="position" type="inline"/>
+      <xs:element name="company" type="inline"/>
+      <xs:element name="location" type="xs:string" minOccurs="0"/>
+      <xs:element name="url" type="xs:string" minOccurs="0"/>
+      <xs:element name="description" type="xs:string" minOccurs="0"/>
+      <xs:element name="start" type="date"/>
+      <xs:element name="end" type="endDate" minOccurs="0"/>
+      <xs:element name="stack" type="plainItems" minOccurs="0"/>
+      <xs:element name="bullet" type="inline" minOccurs="0" maxOccurs="unbounded"/>
+    </xs:sequence>
+    <xs:attribute name="id" type="recordId" use="required"/>
+  </xs:complexType>
+
+  <xs:complexType name="volunteeringSection">
+    <xs:sequence>
+      <xs:element name="entry" type="volunteeringEntry" minOccurs="0" maxOccurs="unbounded"/>
+    </xs:sequence>
+    <xs:attributeGroup ref="section"/>
+  </xs:complexType>
+
+  <xs:complexType name="volunteeringEntry">
+    <xs:sequence>
+      <xs:element name="position" type="inline"/>
+      <xs:element name="organization" type="inline"/>
+      <xs:element name="location" type="xs:string" minOccurs="0"/>
+      <xs:element name="url" type="xs:string" minOccurs="0"/>
+      <xs:element name="start" type="date"/>
+      <xs:element name="end" type="endDate" minOccurs="0"/>
+      <xs:element name="stack" type="plainItems" minOccurs="0"/>
+      <xs:element name="bullet" type="inline" minOccurs="0" maxOccurs="unbounded"/>
+    </xs:sequence>
+    <xs:attribute name="id" type="recordId" use="required"/>
+  </xs:complexType>
+
+  <xs:complexType name="projectsSection">
+    <xs:sequence>
+      <xs:element name="entry" type="projectEntry" minOccurs="0" maxOccurs="unbounded"/>
+    </xs:sequence>
+    <xs:attributeGroup ref="section"/>
+  </xs:complexType>
+
+  <xs:complexType name="projectEntry">
+    <xs:sequence>
+      <xs:element name="name" type="inline"/>
+      <xs:element name="role" type="xs:string" minOccurs="0"/>
+      <xs:element name="organization" type="inline" minOccurs="0"/>
+      <xs:element name="location" type="xs:string" minOccurs="0"/>
+      <xs:element name="url" type="xs:string" minOccurs="0"/>
+      <xs:element name="start" type="date" minOccurs="0"/>
+      <xs:element name="end" type="endDate" minOccurs="0"/>
+      <xs:element name="stack" type="plainItems" minOccurs="0"/>
+      <xs:element name="bullet" type="inline" minOccurs="0" maxOccurs="unbounded"/>
+    </xs:sequence>
+    <xs:attribute name="id" type="recordId" use="required"/>
+  </xs:complexType>
+
+  <xs:complexType name="educationSection">
+    <xs:sequence>
+      <xs:element name="entry" type="educationEntry" minOccurs="0" maxOccurs="unbounded"/>
+    </xs:sequence>
+    <xs:attributeGroup ref="section"/>
+  </xs:complexType>
+
+  <xs:complexType name="educationEntry">
+    <xs:sequence>
+      <xs:element name="degree" type="inline"/>
+      <xs:element name="area" type="xs:string" minOccurs="0"/>
+      <xs:element name="institution" type="inline"/>
+      <xs:element name="location" type="xs:string" minOccurs="0"/>
+      <xs:element name="score" type="xs:string" minOccurs="0"/>
+      <xs:element name="start" type="date" minOccurs="0"/>
+      <xs:element name="end" type="endDate" minOccurs="0"/>
+      <xs:element name="course" type="xs:string" minOccurs="0" maxOccurs="unbounded"/>
+      <xs:element name="bullet" type="inline" minOccurs="0" maxOccurs="unbounded"/>
+    </xs:sequence>
+    <xs:attribute name="id" type="recordId" use="required"/>
+  </xs:complexType>
+
+  <xs:complexType name="entriesSection">
+    <xs:sequence>
+      <xs:element name="entry" type="genericEntry" minOccurs="0" maxOccurs="unbounded"/>
+    </xs:sequence>
+    <xs:attributeGroup ref="section"/>
+  </xs:complexType>
+
+  <xs:complexType name="genericEntry">
+    <xs:sequence>
+      <xs:element name="title" type="inline"/>
+      <xs:element name="organization" type="inline" minOccurs="0"/>
+      <xs:element name="location" type="xs:string" minOccurs="0"/>
+      <xs:element name="start" type="date" minOccurs="0"/>
+      <xs:element name="end" type="endDate" minOccurs="0"/>
+      <xs:element name="bullet" type="inline" minOccurs="0" maxOccurs="unbounded"/>
+    </xs:sequence>
+    <xs:attribute name="id" type="recordId" use="required"/>
+  </xs:complexType>
+
+  <xs:complexType name="skillsSection">
+    <xs:choice minOccurs="0" maxOccurs="unbounded">
+      <xs:element name="programming_languages" type="namedSkills"/>
+      <xs:element name="frameworks" type="namedSkills"/>
+      <xs:element name="cloud" type="namedSkills"/>
+      <xs:element name="databases" type="namedSkills"/>
+      <xs:element name="tools" type="namedSkills"/>
+      <xs:element name="group" type="customSkills"/>
+    </xs:choice>
+    <xs:attributeGroup ref="section"/>
+  </xs:complexType>
+
+  <xs:complexType name="inlineItems">
+    <xs:sequence>
+      <xs:element name="item" type="inline" maxOccurs="unbounded"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="namedSkills">
+    <xs:complexContent>
+      <xs:extension base="inlineItems">
+        <xs:attribute name="label" type="xs:string"/>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+
+  <xs:complexType name="customSkills">
+    <xs:complexContent>
+      <xs:extension base="inlineItems">
+        <xs:attribute name="category" type="xs:string" use="required"/>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+
+  <xs:complexType name="plainItems">
+    <xs:sequence>
+      <xs:element name="item" type="xs:string" maxOccurs="unbounded"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="certificationsSection">
+    <xs:sequence>
+      <xs:element name="cert" minOccurs="0" maxOccurs="unbounded">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="name" type="inline"/>
+            <xs:element name="issuer" type="xs:string" minOccurs="0"/>
+            <xs:element name="date" type="date" minOccurs="0"/>
+            <xs:element name="expires" type="date" minOccurs="0"/>
+            <xs:element name="credential_id" type="xs:string" minOccurs="0"/>
+            <xs:element name="url" type="xs:string" minOccurs="0"/>
+          </xs:sequence>
+          <xs:attribute name="id" type="recordId" use="required"/>
+        </xs:complexType>
+      </xs:element>
+    </xs:sequence>
+    <xs:attributeGroup ref="section"/>
+  </xs:complexType>
+
+  <xs:complexType name="awardsSection">
+    <xs:sequence>
+      <xs:element name="award" minOccurs="0" maxOccurs="unbounded">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="title" type="inline"/>
+            <xs:element name="awarder" type="xs:string" minOccurs="0"/>
+            <xs:element name="date" type="date" minOccurs="0"/>
+            <xs:element name="location" type="xs:string" minOccurs="0"/>
+            <xs:element name="summary" type="xs:string" minOccurs="0"/>
+          </xs:sequence>
+          <xs:attribute name="id" type="recordId" use="required"/>
+        </xs:complexType>
+      </xs:element>
+    </xs:sequence>
+    <xs:attributeGroup ref="section"/>
+  </xs:complexType>
+
+  <xs:complexType name="publicationsSection">
+    <xs:sequence>
+      <xs:element name="publication" minOccurs="0" maxOccurs="unbounded">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="name" type="inline"/>
+            <xs:element name="author" type="xs:string" minOccurs="0" maxOccurs="unbounded"/>
+            <xs:element name="publisher" type="xs:string" minOccurs="0"/>
+            <xs:element name="date" type="date" minOccurs="0"/>
+            <xs:element name="url" type="xs:string" minOccurs="0"/>
+            <xs:element name="summary" type="xs:string" minOccurs="0"/>
+          </xs:sequence>
+          <xs:attribute name="id" type="recordId" use="required"/>
+        </xs:complexType>
+      </xs:element>
+    </xs:sequence>
+    <xs:attributeGroup ref="section"/>
+  </xs:complexType>
+
+  <xs:complexType name="languagesSection">
+    <xs:sequence>
+      <xs:element name="language" minOccurs="0" maxOccurs="unbounded">
+        <xs:complexType>
+          <xs:simpleContent>
+            <xs:extension base="xs:string">
+              <xs:attribute name="fluency" type="fluency"/>
+            </xs:extension>
+          </xs:simpleContent>
+        </xs:complexType>
+      </xs:element>
+    </xs:sequence>
+    <xs:attributeGroup ref="section"/>
+  </xs:complexType>
+
+  <xs:complexType name="interestsSection">
+    <xs:sequence>
+      <xs:element name="item" type="xs:string" maxOccurs="unbounded"/>
+    </xs:sequence>
+    <xs:attributeGroup ref="section"/>
+  </xs:complexType>
+
+</xs:schema>

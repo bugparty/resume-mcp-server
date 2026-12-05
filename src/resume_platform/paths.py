@@ -15,6 +15,8 @@ LATEX_TEMPLATE_DIR = TEMPLATES_DIR / "latex"
 RESUME_TEMPLATE_PATH = TEMPLATES_DIR / "resume_template.yaml"
 SCHEMAS_DIR = PROJECT_ROOT / "schemas"
 RESUME_SCHEMA_PATH = SCHEMAS_DIR / "resume_schema.json"
+RESUME_XSD_PATH = SCHEMAS_DIR / "resume.xsd"
+EXAMPLE_RESUME_PATH = SCHEMAS_DIR / "example_resume.xml"
 
 # Files copied next to the generated .tex for compilation / Overleaf export.
 LATEX_ASSET_FILES = ("awesome-cv.cls", "profile.png")
