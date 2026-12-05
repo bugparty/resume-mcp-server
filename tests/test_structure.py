@@ -78,6 +78,11 @@ FORBIDDEN_IMPORTS = {
     "resume_platform.publishing": ["resume_platform.interfaces"],
     "resume_platform.page_preview": ["resume_platform."],
     "resume_platform.vector_search": ["resume_platform.interfaces"],
+    "resume_platform.template_manifest": [
+        "resume_platform.interfaces",
+        "resume_platform.resume",
+        "resume_platform.publishing",
+    ],
     "resume_platform.paths": ["resume_platform."],
 }
 
