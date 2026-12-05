@@ -35,6 +35,9 @@ section by section, and export polished PDFs.
    match the target role, then `export_resume` with format `pdf` or
    `overleaf` (returns a download URL).
 
+After layout-affecting edits, `preview_resume` returns page images: check the
+page count and that no text crosses the marked margins or page edge.
+
 ## Rules
 - Never try to replace the whole resume YAML in one call.
 - Whole-resume text edits must keep the existing top-level `##` blocks: they

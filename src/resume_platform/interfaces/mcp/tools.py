@@ -23,9 +23,12 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Annotated, Any, Literal
 
+from fastmcp.tools.tool import ToolResult
+from fastmcp.utilities.types import Image
+from mcp.types import TextContent
 from pydantic import Field
 
-from resume_platform import publishing, vector_search
+from resume_platform import page_preview, publishing, vector_search
 from resume_platform.infrastructure.filesystem import (
     get_jd_fs,
     get_output_fs,
@@ -263,6 +266,19 @@ def export_resume(
     return publishing.publish(version_name, format)
 
 
+def preview_resume(version_name: VersionName) -> ToolResult:
+    """Compile a resume version and return page images to check the layout.
+
+    The page edge (solid red) and text area (dashed blue) are drawn, and the
+    area around the page is shown, so overflowing text is visible. Returns up
+    to 3 pages and the total page count; nothing is saved or uploaded.
+    """
+    total, pages = publishing.build_preview(version_name)
+    note = TextContent(type="text", text=page_preview.describe(total, len(pages)))
+    images = [Image(data=png, format="png").to_image_content() for png in pages]
+    return ToolResult(content=[note, *images])
+
+
 # --- Help & diagnostics -------------------------------------------------------
 
 
@@ -371,6 +387,7 @@ TOOLS: tuple[ToolSpec, ...] = (
     _read(get_vector_index_status),
     # export
     ToolSpec(export_resume, read_only=False, open_world=True),
+    ToolSpec(preview_resume, read_only=True, open_world=True),
     # help & diagnostics
     _read(get_resume_yaml_format),
     _read(diagnose_filesystems),

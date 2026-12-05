@@ -20,6 +20,7 @@ from fs.osfs import OSFS
 
 from resume_platform.infrastructure.filesystem import get_output_fs
 from resume_platform.infrastructure.s3_utils import upload_bytes_to_s3
+from resume_platform.page_preview import parse_margins, render_pages
 from resume_platform.paths import LATEX_ASSET_DIRS, LATEX_ASSET_FILES, TEMPLATES_DIR
 from resume_platform.resume.repository import validate_version_name
 from resume_platform.resume_renderer import compile_tex_remote, render_resume
@@ -77,6 +78,25 @@ def _zip_directory(directory: Path) -> bytes:
     return buffer.getvalue()
 
 
+def _compile(latex: str, directory: Path) -> bytes:
+    """Compile ``latex`` in ``directory``; leave only the sources behind."""
+    pdf_path = Path(compile_tex_remote(stage_latex_project(latex, directory)))
+    pdf_bytes = pdf_path.read_bytes()
+    pdf_path.unlink(missing_ok=True)
+    return pdf_bytes
+
+
+def build_preview(version_name: str) -> tuple[int, list[bytes]]:
+    """Compile a version and rasterise it with page boundaries marked.
+
+    Returns ``(total pages, PNGs)``. Nothing is saved or uploaded.
+    """
+    latex = render_resume(validate_version_name(version_name))
+    margins = parse_margins(latex)
+    with tempfile.TemporaryDirectory() as tmp:
+        return render_pages(_compile(latex, Path(tmp)), margins)
+
+
 def build_pdf(version_name: str) -> Artifact:
     """Render and compile a version; save PDF + LaTeX sources to output storage."""
     version_name = validate_version_name(version_name)
@@ -86,10 +106,7 @@ def build_pdf(version_name: str) -> Artifact:
 
     with tempfile.TemporaryDirectory() as tmp:
         tmp_path = Path(tmp)
-        tex_path = stage_latex_project(latex, tmp_path)
-        pdf_path = compile_tex_remote(tex_path)
-        pdf_bytes = Path(pdf_path).read_bytes()
-        Path(pdf_path).unlink(missing_ok=True)
+        pdf_bytes = _compile(latex, tmp_path)
         assets_uri = _export_directory(tmp_path, f"{stem}_latex")
 
     get_output_fs().writebytes(filename, pdf_bytes)

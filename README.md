@@ -60,7 +60,7 @@ whole resume.
 | Editing | `replace_resume_text`, `insert_resume_text`, `delete_resume_text`, `replace_resume_section` |
 | Layout | `get_resume_layout`, `set_resume_layout` |
 | Search | `search_resume_entries`, `build_vector_index`, `get_vector_index_status` |
-| Export | `export_resume` |
+| Export | `export_resume`, `preview_resume` |
 | Help | `get_resume_yaml_format`, `diagnose_filesystems` |
 
 Full parameter reference: [docs/mcp_tools.md](docs/mcp_tools.md) (generated

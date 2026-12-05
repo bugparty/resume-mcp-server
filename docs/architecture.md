@@ -17,6 +17,7 @@ src/resume_platform/
 ├── resume_input_parser.py # Markdown section parsers used by editing
 ├── resume_renderer.py     # YAML -> LaTeX (Jinja templates) + remote compile
 ├── publishing.py          # PDF / Overleaf export to output storage + S3
+├── page_preview.py        # PDF pages -> PNGs with page boundaries marked
 ├── vector_search.py       # Chroma index over experience/project entries
 ├── paths.py               # repo locations (templates, schemas)
 └── infrastructure/        # settings, filesystems, bootstrap, S3, embeddings

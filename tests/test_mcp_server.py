@@ -56,6 +56,7 @@ EXPECTED_TOOLS: dict[str, tuple[set[str], set[str], bool]] = {
     ),
     "get_vector_index_status": (set(), set(), True),
     "export_resume": ({"version_name", "format"}, set(), False),
+    "preview_resume": ({"version_name"}, set(), True),
     "get_resume_yaml_format": (set(), set(), True),
     "diagnose_filesystems": (set(), set(), True),
 }

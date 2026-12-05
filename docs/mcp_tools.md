@@ -213,6 +213,20 @@ Returns `public_url`, `filename`, `output_path` and `latex_assets_dir`;
 | `version_name` | string | yes | Resume version name without .yaml, e.g. 'resume'. |
 | `format` | `pdf` \| `overleaf` | yes | 'pdf' compiles a PDF; 'overleaf' packages the LaTeX project and returns an Overleaf link. |
 
+### `preview_resume`
+
+_read-only, external services_
+
+Compile a resume version and return page images to check the layout.
+
+The page edge (solid red) and text area (dashed blue) are drawn, and the
+area around the page is shown, so overflowing text is visible. Returns up
+to 3 pages and the total page count; nothing is saved or uploaded.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `version_name` | string | yes | Resume version name without .yaml, e.g. 'resume'. |
+
 ## Help & diagnostics
 
 ### `get_resume_yaml_format`

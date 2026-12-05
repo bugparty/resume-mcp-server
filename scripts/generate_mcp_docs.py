@@ -44,7 +44,7 @@ SECTIONS = {
         "search_resume_entries",
         "get_vector_index_status",
     ],
-    "Export": ["export_resume"],
+    "Export": ["export_resume", "preview_resume"],
     "Help & diagnostics": [
         "get_resume_yaml_format",
         "diagnose_filesystems",
