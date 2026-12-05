@@ -227,6 +227,8 @@ HISTORICAL_DOCS = {
     "docs/mcp_tools_refactor_plan.md",
     "docs/resume_version_management.md",
 }
+# Designs and plans name files that do not exist yet or are about to go.
+PLANNING_DOCS = "docs/superpowers/"
 # Names in docs that refer to things outside this repo.
 EXTERNAL_REFS = {"claude_desktop_config.json", "main.tex", "resume.tex", "src/main.tex"}
 FILE_REF = re.compile(
@@ -244,7 +246,7 @@ def test_docs_reference_existing_files() -> None:
     tracked_names = {path.name for path in _tracked("*")}
     missing = []
     for doc in [*_tracked("*.md"), ROOT / ".cursorrules"]:
-        if _rel(doc) in HISTORICAL_DOCS:
+        if _rel(doc) in HISTORICAL_DOCS or _rel(doc).startswith(PLANNING_DOCS):
             continue
         text = doc.read_text(encoding="utf-8")
         refs = set(FILE_REF.findall(text)) | set(LINK_REF.findall(text))
@@ -286,8 +288,10 @@ def test_no_unreferenced_files() -> None:
     tracked = [_rel(p) for p in _tracked("*") if p.is_file()]
     texts = {}
     for path in tracked:
-        if path in HISTORICAL_DOCS or path == "uv.lock":
-            continue  # history and lockfiles don't count as a reason to keep
+        if path in HISTORICAL_DOCS or path.startswith(PLANNING_DOCS):
+            continue  # history and plans don't count as a reason to keep
+        if path == "uv.lock":
+            continue
         try:
             texts[path] = (ROOT / path).read_text(encoding="utf-8")
         except UnicodeDecodeError:
