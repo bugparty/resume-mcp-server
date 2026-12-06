@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import argparse
 import datetime
-import re
 
 import yaml
 from lxml import etree
@@ -27,7 +26,9 @@ from resume_platform.resume import repository
 
 def redact(url: str) -> str:
     """A storage URL without its credentials."""
-    return re.sub(r"(?<=://).*@", "***@", url)
+    scheme, separator, rest = url.partition("://")
+    _, at, location = rest.rpartition("@")
+    return f"{scheme}{separator}***@{location}" if at else url
 
 
 def _check(name: str, data: bytes) -> tuple[etree._Element | None, list[str]]:

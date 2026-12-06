@@ -260,10 +260,14 @@ def convert_resume(main_tex: Path) -> dict[str, Any]:
             metadata[key] = latex_inline_to_markdown(args[0])
 
     module_paths = re.findall(r"\\input\{([^}]*)\}", content)
+    root = main_tex.parent.resolve()
     sections = []
     for module_path in module_paths:
         relative = module_path if module_path.endswith(".tex") else f"{module_path}.tex"
-        module_file = main_tex.parent / relative
+        module_file = (root / relative).resolve()
+        # A resume from someone else must not pull in other files of this machine.
+        if not module_file.is_relative_to(root):
+            raise ValueError(f"\\input{{{module_path}}} is outside {root}")
         if not module_file.exists():
             continue
         section_id = module_file.stem
@@ -287,9 +291,12 @@ def write_xml(tex_file: Path, output: Path) -> bool:
     if destination.exists():
         print(f"Skipped {tex_file}: {destination} already exists")
         return False
-    result = legacy_import.convert(
-        convert_resume(tex_file), name, markdown_everywhere=True
-    )
+    try:
+        data = convert_resume(tex_file)
+    except ValueError as exc:
+        print(f"Not converted: {tex_file}: {exc}")
+        return False
+    result = legacy_import.convert(data, name, markdown_everywhere=True)
     for note in result.notes:
         print(f"{tex_file}: {note}")
     if result.root is None:

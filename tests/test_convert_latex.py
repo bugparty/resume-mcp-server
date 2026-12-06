@@ -96,3 +96,27 @@ def test_existing_resume_is_not_overwritten(converter, tmp_path, capsys) -> None
 
     assert "already exists" in capsys.readouterr().out
     assert (tmp_path / "cv.xml").read_text(encoding="utf-8") == "mine"
+
+
+@pytest.mark.parametrize("escape", ["../secret", "{root}/secret", "sub/../../secret"])
+def test_modules_outside_the_resume_directory_are_refused(
+    converter, tmp_path, capsys, escape
+) -> None:
+    (tmp_path / "secret.tex").write_text(
+        r"\cvsection{S}\begin{cvparagraph}PRIVATE\end{cvparagraph}", encoding="utf-8"
+    )
+    project = tmp_path / "project"
+    (project / "sub").mkdir(parents=True)
+    main_tex = project / "mine.tex"
+    main_tex.write_text(
+        "\\name{A}{B}\n\\input{" + escape.format(root=tmp_path) + "}\n",
+        encoding="utf-8",
+    )
+    good = SAMPLES[0]
+    output = tmp_path / "out"
+
+    assert converter.main([str(main_tex), str(good), "--output", str(output)]) == 1
+
+    assert "outside" in capsys.readouterr().out
+    assert not (output / "mine.xml").exists()
+    assert (output / f"{good.stem}.xml").exists()

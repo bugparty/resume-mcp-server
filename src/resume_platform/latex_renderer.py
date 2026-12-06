@@ -304,7 +304,9 @@ class _Renderer:
 
 def _environment(template: str) -> Environment:
     """Jinja with delimiters that cannot be confused with LaTeX."""
-    return Environment(
+    # Jinja's autoescape is for HTML. Every value reaching a template has already
+    # been escaped for LaTeX by escape_tex or _escape_url.
+    return Environment(  # NOSONAR(python:S5247)
         loader=FileSystemLoader(template_dir(template)),
         autoescape=False,
         variable_start_string="(((",
