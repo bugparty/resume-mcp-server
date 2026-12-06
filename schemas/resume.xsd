@@ -137,7 +137,10 @@
     </xs:restriction>
   </xs:simpleType>
 
-  <!-- Inline formatting: b, i, code and a href; no link inside a link. -->
+  <!-- Inline formatting: b, i, code and a href; no link inside a link. Not in the
+       small-caps line of an entry (position, degree, a project's organization,
+       a generic entry's title), which the template sets in \scshape: those are
+       plain text. -->
 
   <xs:complexType name="inline" mixed="true">
     <xs:choice minOccurs="0" maxOccurs="unbounded">
@@ -274,7 +277,7 @@
 
   <xs:complexType name="experienceEntry">
     <xs:sequence>
-      <xs:element name="position" type="inline"/>
+      <xs:element name="position" type="xs:string"/>
       <xs:element name="company" type="inline"/>
       <xs:element name="location" type="xs:string" minOccurs="0"/>
       <xs:element name="url" type="xs:string" minOccurs="0"/>
@@ -296,7 +299,7 @@
 
   <xs:complexType name="volunteeringEntry">
     <xs:sequence>
-      <xs:element name="position" type="inline"/>
+      <xs:element name="position" type="xs:string"/>
       <xs:element name="organization" type="inline"/>
       <xs:element name="location" type="xs:string" minOccurs="0"/>
       <xs:element name="url" type="xs:string" minOccurs="0"/>
@@ -319,7 +322,7 @@
     <xs:sequence>
       <xs:element name="name" type="inline"/>
       <xs:element name="role" type="xs:string" minOccurs="0"/>
-      <xs:element name="organization" type="inline" minOccurs="0"/>
+      <xs:element name="organization" type="xs:string" minOccurs="0"/>
       <xs:element name="location" type="xs:string" minOccurs="0"/>
       <xs:element name="url" type="xs:string" minOccurs="0"/>
       <xs:element name="start" type="date" minOccurs="0"/>
@@ -339,7 +342,7 @@
 
   <xs:complexType name="educationEntry">
     <xs:sequence>
-      <xs:element name="degree" type="inline"/>
+      <xs:element name="degree" type="xs:string"/>
       <xs:element name="area" type="xs:string" minOccurs="0"/>
       <xs:element name="institution" type="inline"/>
       <xs:element name="location" type="xs:string" minOccurs="0"/>
@@ -361,7 +364,7 @@
 
   <xs:complexType name="genericEntry">
     <xs:sequence>
-      <xs:element name="title" type="inline"/>
+      <xs:element name="title" type="xs:string"/>
       <xs:element name="organization" type="inline" minOccurs="0"/>
       <xs:element name="location" type="xs:string" minOccurs="0"/>
       <xs:element name="start" type="date" minOccurs="0"/>

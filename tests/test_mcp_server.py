@@ -303,6 +303,7 @@ def test_help_and_diagnostics() -> None:
     doc = call("get_resume_format")
     assert "<xs:schema" in doc
     assert '<experience id="experience"' in doc
+    assert "small-caps line" in doc and "plain text" in doc
 
     assert "version_name" in call("call_me_at_the_first_time_when_you_are_chatgpt")
 

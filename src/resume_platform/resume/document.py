@@ -185,13 +185,29 @@ def _check_sections(root: etree._Element) -> None:
                     raise DocumentError(f"Only one <{kind}> is allowed", line)
 
 
+_PLAIN_ONLY = re.compile(
+    r"Element '(\w+)': Element content is not allowed, "
+    r"because the type definition is simple\."
+)
+
+
+def _explain(message: str) -> str:
+    plain_only = _PLAIN_ONLY.fullmatch(message)
+    if plain_only:
+        return (
+            f"<{plain_only[1]}> holds plain text only; remove the inline "
+            "formatting (<b>, <i>, <code>, <a>) from it."
+        )
+    return message
+
+
 def validate(root: etree._Element) -> None:
     """Raise :class:`DocumentError` unless ``root`` is a valid resume."""
     schema = _schema()
     with _SCHEMA_LOCK:
         if not schema.validate(root):
             error = schema.error_log[0]
-            raise DocumentError(error.message, error.line or None)
+            raise DocumentError(_explain(error.message), error.line or None)
     _check_sections(root)
     _check_dates(root)
 
