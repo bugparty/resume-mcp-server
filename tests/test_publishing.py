@@ -137,7 +137,9 @@ class _Response:
 
 
 def test_compile_tex_remote_uploads_project_and_writes_pdf(tmp_path, monkeypatch):
-    tex = publishing.stage_latex_project(r"\documentclass{article}", tmp_path)
+    tex = publishing.stage_latex_project(
+        r"\documentclass{article}", tmp_path, "awesome-cv"
+    )
     captured = {}
 
     def fake_post(url, files, data, timeout):
@@ -154,7 +156,7 @@ def test_compile_tex_remote_uploads_project_and_writes_pdf(tmp_path, monkeypatch
 
 
 def test_compile_tex_remote_wraps_http_errors(tmp_path, monkeypatch):
-    tex = publishing.stage_latex_project("x", tmp_path)
+    tex = publishing.stage_latex_project("x", tmp_path, "awesome-cv")
     monkeypatch.setattr(requests, "post", lambda *a, **k: _Response(b"bad tex", 422))
     with pytest.raises(RuntimeError, match="Remote compilation failed"):
         resume_renderer.compile_tex_remote(tex, api_base_url="https://latex.test")

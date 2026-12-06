@@ -37,7 +37,9 @@ def main(argv: list[str] | None = None) -> int:
         args.tex.write_text(latex, encoding="utf-8")
     if args.pdf:
         with tempfile.TemporaryDirectory() as tmp:
-            pdf_path = compile_tex_remote(stage_latex_project(latex, Path(tmp)))
+            pdf_path = compile_tex_remote(
+                stage_latex_project(latex, Path(tmp), "awesome-cv")
+            )
             args.pdf.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(pdf_path, args.pdf)
         print(f"PDF written to {args.pdf}", file=sys.stderr)

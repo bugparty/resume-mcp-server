@@ -1,0 +1,45 @@
+((# Main document. Every value arrives already escaped for LaTeX. #))
+\documentclass[11pt, a4paper]{awesome-cv}
+
+% Configure page margins with geometry
+\geometry{left=1.4cm, top=.8cm, right=1.4cm, bottom=1.8cm, footskip=.5cm}
+\fontdir[fonts/]
+\colorlet{awesome}{awesome-red}
+
+% Set false if you don't want to highlight section with awesome color
+\setbool{acvSectionColorHighlight}{true}
+
+% If you would like to change the social information separator from a pipe (|) to something else
+\renewcommand{\acvHeaderSocialSep}{\quad\textbar\quad}
+
+% Chinese/Japanese/Korean font support
+\usepackage{xeCJK}
+\setCJKmainfont{Droid Sans Fallback}
+\setCJKsansfont{Droid Sans Fallback}
+\setCJKmonofont{Droid Sans Fallback}
+
+% Personal information
+\name{((( header.first_name or '~' )))}{((( header.last_name )))}
+((* for command, value in header.commands *))
+\((( command ))){((( value )))}
+((* endfor *))
+((* if header.quote *))
+\quote{``((( header.quote )))''}
+((* endif *))
+
+\begin{document}
+
+((* if header.visible *))
+% Optional argument changes the alignment (C: center, L: left, R: right)
+\makecvheader[C]
+((* endif *))
+
+\makecvfooter
+  {\today}
+  {((( header.full_name )))~~~\textperiodcentered~~~Résumé}
+  {\thepage}
+
+((* for section in sections *))
+((( section )))
+((* endfor *))
+\end{document}

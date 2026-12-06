@@ -21,12 +21,13 @@ from fs.osfs import OSFS
 from resume_platform.infrastructure.filesystem import get_output_fs
 from resume_platform.infrastructure.s3_utils import upload_bytes_to_s3
 from resume_platform.page_preview import parse_margins, render_pages
-from resume_platform.paths import LATEX_ASSET_DIRS, LATEX_ASSET_FILES, TEMPLATES_DIR
+from resume_platform.paths import LATEX_ASSET_DIRS, LATEX_ASSET_FILES, template_dir
 from resume_platform.resume.repository import validate_version_name
 from resume_platform.resume_renderer import compile_tex_remote, render_resume
 
 OUTPUT_URI_PREFIX = "data://resumes/output/"
 MAIN_TEX = "main.tex"
+TEMPLATE = "awesome-cv"
 ExportFormat = Literal["pdf", "overleaf"]
 
 
@@ -42,16 +43,19 @@ def _timestamp() -> str:
     return time.strftime("%Y%m%d_%H%M%S")
 
 
-def stage_latex_project(latex: str, directory: Path, tex_name: str = MAIN_TEX) -> Path:
+def stage_latex_project(
+    latex: str, directory: Path, template: str, tex_name: str = MAIN_TEX
+) -> Path:
     """Write ``latex`` plus the class file and fonts it needs into ``directory``."""
+    assets = template_dir(template)
     tex_path = directory / tex_name
     tex_path.write_text(latex, encoding="utf-8")
     for name in LATEX_ASSET_FILES:
-        if (TEMPLATES_DIR / name).exists():
-            shutil.copy(TEMPLATES_DIR / name, directory / name)
+        if (assets / name).exists():
+            shutil.copy(assets / name, directory / name)
     for name in LATEX_ASSET_DIRS:
-        if (TEMPLATES_DIR / name).is_dir():
-            shutil.copytree(TEMPLATES_DIR / name, directory / name)
+        if (assets / name).is_dir():
+            shutil.copytree(assets / name, directory / name)
     return tex_path
 
 
@@ -80,7 +84,7 @@ def _zip_directory(directory: Path) -> bytes:
 
 def _compile(latex: str, directory: Path) -> bytes:
     """Compile ``latex`` in ``directory``; leave only the sources behind."""
-    pdf_path = Path(compile_tex_remote(stage_latex_project(latex, directory)))
+    pdf_path = Path(compile_tex_remote(stage_latex_project(latex, directory, TEMPLATE)))
     pdf_bytes = pdf_path.read_bytes()
     pdf_path.unlink(missing_ok=True)
     return pdf_bytes
@@ -122,7 +126,7 @@ def build_overleaf_package(version_name: str) -> Artifact:
 
     with tempfile.TemporaryDirectory() as tmp:
         tmp_path = Path(tmp)
-        stage_latex_project(latex, tmp_path)
+        stage_latex_project(latex, tmp_path, TEMPLATE)
         zip_bytes = _zip_directory(tmp_path)
         assets_uri = _export_directory(tmp_path, f"{stem}_latex")
 
