@@ -141,7 +141,8 @@ _read-only_
 
 Semantic search over experience, project and volunteering entries across
 all versions. `locations` lists every version holding a match, with the
-path of the entry or bullet in it.
+path of the entry or bullet in it. Near-identical rewrites of one entry are
+shown once; `similar` counts the ones folded in.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
