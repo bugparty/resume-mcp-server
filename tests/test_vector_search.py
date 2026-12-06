@@ -589,3 +589,44 @@ def test_near_duplicates_are_merged_into_one_result(monkeypatch) -> None:
     assert first["similar"] == 1
     assert [loc["version"] for loc in first["locations"]] == ["a", "b"]
     assert second["text"] == "Other" and "similar" not in second
+
+
+def test_search_widens_until_merging_leaves_top_k(monkeypatch) -> None:
+    class Collection(FakeCollection):
+        def __init__(self) -> None:
+            super().__init__()
+            self.asked: list[int] = []
+
+        def query(self, *, query_embeddings, n_results, where, include):
+            self.asked.append(n_results)
+            vectors = [[1.0, 0.0]] * 8 + [[0.0, 1.0], [-1.0, 0.0]]
+            meta = {"locations": json.dumps([{"version": "v", "path": "p"}])}
+            rows = range(min(n_results, len(vectors)))
+            return {
+                "documents": [[f"doc{i}" for i in rows]],
+                "metadatas": [[meta for _ in rows]],
+                "distances": [[0.1 for _ in rows]],
+                "embeddings": [[vectors[i] for i in rows]],
+            }
+
+    collection = Collection()
+    monkeypatch.setattr(vector_search, "ensure_index_ready", lambda: {})
+    monkeypatch.setattr(
+        vector_search, "_get_client_and_collection", lambda: (object(), collection)
+    )
+    monkeypatch.setattr(
+        vector_search, "get_embedding_model", lambda provider=None: FakeEmbeddings()
+    )
+    monkeypatch.setattr(
+        vector_search,
+        "get_settings",
+        lambda: type("Settings", (), {"embedding_provider": "google"})(),
+    )
+
+    result = vector_search.search_entries(query="x", top_k=2)
+    assert result["result_count"] == 2
+    assert collection.asked == [8, 16]
+
+    collection.asked.clear()
+    assert vector_search.search_entries(query="x", top_k=3)["result_count"] == 3
+    assert collection.asked == [12]

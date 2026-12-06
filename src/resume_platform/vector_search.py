@@ -527,31 +527,38 @@ def search_entries(
             ]
         }
 
-    result = collection.query(
-        query_embeddings=[query_vector],
-        n_results=min(100, max(1, top_k) * CANDIDATE_FACTOR),
-        where=where_filter,
-        include=["documents", "metadatas", "distances", "embeddings"],
-    )
-
-    documents = (result.get("documents") or [[]])[0]
-    metadatas = (result.get("metadatas") or [[]])[0]
-    distances = (result.get("distances") or [[]])[0]
-    vectors = (result.get("embeddings") or [[]])[0]
-
-    candidates = [
-        (
-            _build_search_result_item(
-                rank=0,
-                document=document,
-                metadata=metadatas[idx] if idx < len(metadatas) else {},
-                distance=distances[idx] if idx < len(distances) else None,
-            ),
-            vectors[idx],
+    wanted = max(1, top_k)
+    asked = wanted * CANDIDATE_FACTOR
+    while True:
+        result = collection.query(
+            query_embeddings=[query_vector],
+            n_results=asked,
+            where=where_filter,
+            include=["documents", "metadatas", "distances", "embeddings"],
         )
-        for idx, document in enumerate(documents)
-    ]
-    results = _merge_similar(candidates, max(1, top_k))
+        documents = (result.get("documents") or [[]])[0]
+        metadatas = (result.get("metadatas") or [[]])[0]
+        distances = (result.get("distances") or [[]])[0]
+        vectors = (result.get("embeddings") or [[]])[0]
+
+        candidates = [
+            (
+                _build_search_result_item(
+                    rank=0,
+                    document=document,
+                    metadata=metadatas[idx] if idx < len(metadatas) else {},
+                    distance=distances[idx] if idx < len(distances) else None,
+                ),
+                vectors[idx],
+            )
+            for idx, document in enumerate(documents)
+        ]
+        results = _merge_similar(candidates, wanted)
+        # Merging can leave fewer than asked for; read more until it does not
+        # or the index has nothing further that matches.
+        if len(results) >= wanted or len(documents) < asked:
+            break
+        asked *= 2
     for rank, item in enumerate(results, 1):
         item["rank"] = rank
 
