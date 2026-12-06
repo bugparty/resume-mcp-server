@@ -322,7 +322,11 @@ def test_prompt_and_resources() -> None:
             return prompt, resume, jd
 
     prompt, resume, jd = run(go())
-    assert "version_name" in prompt.messages[0].content.text
+    text = prompt.messages[0].content.text
+    assert "version_name" in text
+    # The rules the agent needs for search results, facts, numbers and deletion.
+    for phrase in ("`similar`", "never invent", "not facts", "Ask the user before"):
+        assert phrase in text
     assert resume[0].text.startswith('<?xml version="1.0" encoding="UTF-8"?>')
     assert jd[0].text
 

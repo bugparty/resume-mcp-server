@@ -50,7 +50,10 @@ as `resume` or `resume_google_swe`, without `.xml`):
    it), and leave `id` off new records.
 4. `search_resume_entries` finds relevant experience and projects across all
    versions (run `build_vector_index` if `get_vector_index_status` says it is
-   stale).
+   stale). In a result, `locations` are the places holding exactly the text
+   shown. `similar` lists only reworded variants, each with its own `version`,
+   `path`, `score` and `preview`: never present a `similar` path as where the
+   shown text is, and read it before relying on it.
 5. `preview_resume` returns page images: check the page count and that no text
    crosses the marked margins or page edge. Then `export_resume` (`pdf`,
    `overleaf` or `xml`).
@@ -62,7 +65,13 @@ as `resume` or `resume_google_swe`, without `.xml`):
 - When the user asked for help across several sections, proceed section by
   section without asking for confirmation each time.
 - Keep content concise and achievement-focused: action verbs, quantified
-  results, consistent formatting.
+  results, consistent formatting. Use only numbers the user gave or the resume
+  already has; never invent percentages or metrics. If a bullet needs one, ask.
+- A tailored version changes wording and emphasis, not facts: dates, titles,
+  companies and degrees stay as they are in the user's other versions. Before
+  changing one, look for the same entry with `search_resume_entries`, and tell
+  the user what differs and why.
+- Ask the user before `delete_resume_version`; it cannot be undone.
 """
 
 _FORMAT_TEMPLATE = """# Resume XML format
