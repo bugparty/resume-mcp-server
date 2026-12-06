@@ -73,6 +73,55 @@ title, whether they are hidden and how many records they hold.
 |---|---|---|---|
 | `version_name` | string | yes | Resume version name without .xml, e.g. 'resume'. |
 
+### `read_resume`
+
+_read-only_
+
+Read the XML of an element, preceded by a revision comment.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `version_name` | string | yes | Resume version name without .xml, e.g. 'resume'. |
+| `path` | string | no | Element to read, e.g. 'header', 'experience', "experience/entry[@id='k7']/bullet[2]". Empty for the whole resume. (default ``) |
+| `include_jd` | boolean | no | Return the text of meta/jd instead of a placeholder. (default `False`) |
+
+## Editing
+
+### `edit_resume`
+
+_writes, destructive_
+
+Change one element of a resume. The whole result is validated; on any
+error nothing is saved.
+
+Returns only what changed (`change`, `location`, `after` or `before`, one
+neighbour on each side; a `changes` list if there are several), the new
+`revision` and `warnings`.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `version_name` | string | yes | Resume version name without .xml, e.g. 'resume'. |
+| `op` | `replace` \| `insert_before` \| `insert_after` \| `append` \| `delete` \| `move` | yes | replace the element (same element name), insert_before or insert_after it, append as its last children, delete it, or move it among its siblings. |
+| `path` | string | yes | The element to act on; it must match exactly one. Empty means the whole resume (replace or append). |
+| `xml` | string \| null | no | The element(s) to write; not for delete or move. (default `None`) |
+| `to` | string \| null | no | move only: path of the sibling to move in front of; omit to move to the end. (default `None`) |
+| `revision` | string \| null | no | The revision you read; if the resume has changed since, nothing is edited. (default `None`) |
+
+### `replace_resume_text`
+
+_writes_
+
+Replace one exact snippet of a resume's XML, for small edits. Returns the
+same compact result as edit_resume.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `version_name` | string | yes | Resume version name without .xml, e.g. 'resume'. |
+| `old_text` | string | yes | Exact snippet of the XML; must match exactly once. |
+| `new_text` | string | yes | Replacement; empty deletes. |
+| `path` | string | no | Element to search in; empty for the whole resume. Give it for old_text spanning lines, copied from a read of that element. (default ``) |
+| `revision` | string \| null | no | The revision you read; if the resume has changed since, nothing is edited. (default `None`) |
+
 ## Semantic search
 
 ### `build_vector_index`

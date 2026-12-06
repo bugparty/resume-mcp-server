@@ -6,6 +6,7 @@ import pytest
 
 from resume_platform.infrastructure.filesystem import get_resume_fs
 from resume_platform.resume import document, repository, versions, views
+from resume_platform.resume.locate import resolve
 
 
 def content(version_name: str) -> str:
@@ -112,7 +113,7 @@ def test_delete_missing_version_fails() -> None:
 
 def set_hidden(section_id: str) -> None:
     root = repository.load_document("resume")
-    repository.find_section(root, section_id).set("hidden", "true")
+    resolve(root, section_id).set("hidden", "true")
     repository.save_document("resume", root)
 
 

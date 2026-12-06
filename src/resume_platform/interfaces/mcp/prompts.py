@@ -41,7 +41,9 @@ as `resume` or `resume_google_swe`, without `.xml`):
 3. Change only what needs changing: `replace_resume_text` for a snippet,
    `edit_resume` to replace, insert, append, delete or move an element. The
    order and visibility of sections are `layout/order` and the `hidden`
-   attribute of a section.
+   attribute of a section. Results show only the change: do not re-read the
+   section to check it. Pass the `revision` you last saw to avoid overwriting
+   someone else's edit, and leave `id` off new records.
 4. `search_resume_entries` finds relevant experience and projects across all
    versions (run `build_vector_index` if `get_vector_index_status` says it is
    stale).

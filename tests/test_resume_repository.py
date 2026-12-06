@@ -164,11 +164,6 @@ def test_valid_version_names(name: str) -> None:
     assert repository.validate_version_name(f" {name} ") == name
 
 
-def test_find_section_suggests_closest_id() -> None:
+def test_section_ids() -> None:
     root = repository.load_document("resume")
-    assert repository.find_section(root, "skills").tag == "skills"
     assert repository.section_ids(root)[:2] == ["summary", "education"]
-    with pytest.raises(repository.SectionNotFoundError) as caught:
-        repository.find_section(root, "experiance", version_name="resume")
-    assert "Did you mean 'experience'?" in str(caught.value)
-    assert "in version 'resume'" in str(caught.value)

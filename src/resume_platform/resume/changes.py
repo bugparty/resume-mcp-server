@@ -8,7 +8,7 @@ reading the section again.
 from __future__ import annotations
 
 import difflib
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from typing import Literal
 from xml.sax.saxutils import quoteattr
@@ -20,6 +20,7 @@ from .ids import RECORD_TAGS
 from .locate import path_of
 
 CONTEXT_LIMIT = 200
+Show = Callable[[etree._Element], str]
 
 
 @dataclass
@@ -33,16 +34,17 @@ class Change:
     context_after: str | None
 
 
-def _context(element: etree._Element | None) -> str | None:
+def context(element: etree._Element | None, show: Show = serialize) -> str | None:
+    """A neighbour of a change, shortened if it is long."""
     if element is None:
         return None
-    text = serialize(element)
+    text = show(element)
     if len(text) <= CONTEXT_LIMIT:
         return text
     return text[:CONTEXT_LIMIT] + "…"
 
 
-def _change(kind, element, before, after, previous, following) -> Change:
+def _change(kind, element, before, after, previous, following, show) -> Change:
     location = path_of(element)
     return Change(
         kind,
@@ -50,21 +52,22 @@ def _change(kind, element, before, after, previous, following) -> Change:
         location.split("/")[0],
         before,
         after,
-        _context(previous),
-        _context(following),
+        context(previous, show),
+        context(following, show),
     )
 
 
-def _replaced(old, new, before: str, after: str) -> Change:
-    return _change("replace", new, before, after, new.getprevious(), new.getnext())
+def _replaced(new, before: str, after: str, show: Show) -> Change:
+    neighbours = new.getprevious(), new.getnext()
+    return _change("replace", new, before, after, *neighbours, show)
 
 
-def _inserted(new: etree._Element) -> Change:
-    previous, following = new.getprevious(), new.getnext()
-    return _change("insert", new, None, serialize(new), previous, following)
+def _inserted(new: etree._Element, show: Show) -> Change:
+    neighbours = new.getprevious(), new.getnext()
+    return _change("insert", new, None, show(new), *neighbours, show)
 
 
-def _deleted(old: etree._Element, counterparts: dict) -> Change:
+def _deleted(old: etree._Element, counterparts: dict, show: Show) -> Change:
     """Neighbours come from the new state: the nearest siblings that survived."""
 
     def survivor(siblings) -> etree._Element | None:
@@ -72,7 +75,7 @@ def _deleted(old: etree._Element, counterparts: dict) -> Change:
 
     previous = survivor(old.itersiblings(preceding=True))
     following = survivor(old.itersiblings())
-    return _change("delete", old, serialize(old), None, previous, following)
+    return _change("delete", old, show(old), None, previous, following, show)
 
 
 def _holds_text(element: etree._Element) -> bool:
@@ -106,6 +109,8 @@ def _key(element: etree._Element) -> str:
         return f"{element.tag} {element.get('id')}"
     if element.tag == "profile":
         return f"profile {element.get('network')}"
+    if parent.tag in ("meta", "header", "location", "contact"):
+        return element.tag
     if element.tag == "option":
         return f"option {element.get('name')}"
     if element.tag in ("order", "location", "contact", "stack"):
@@ -154,27 +159,34 @@ def _is_reordering(old: etree._Element, new: etree._Element) -> bool:
     return before != after and sorted(before) == sorted(after)
 
 
-def _compare(old: etree._Element, new: etree._Element) -> Iterator[Change]:
+def _compare(old: etree._Element, new: etree._Element, show: Show) -> Iterator[Change]:
     if serialize(old) == serialize(new):
         return
     if old.tag != new.tag or _is_leaf(old, new) or _is_reordering(old, new):
-        yield _replaced(old, new, serialize(old), serialize(new))
+        yield _replaced(new, show(old), show(new), show)
         return
     if dict(old.attrib) != dict(new.attrib):
         # Showing the whole element would repeat everything inside it.
-        yield _replaced(old, new, _start_tag(old), _start_tag(new))
+        yield _replaced(new, _start_tag(old), _start_tag(new), show)
     at_root = old.getparent() is None
     pairs = _root_pairs(old, new) if at_root else list(_pairs(list(old), list(new)))
     counterparts = {a: b for a, b in pairs if a is not None and b is not None}
     for first, second in pairs:
         if first is None:
-            yield _inserted(second)
+            yield _inserted(second, show)
         elif second is None:
-            yield _deleted(first, counterparts)
+            yield _deleted(first, counterparts, show)
         else:
-            yield from _compare(first, second)
+            yield from _compare(first, second, show)
 
 
-def diff(before_root: etree._Element, after_root: etree._Element) -> list[Change]:
-    """Every change that turns ``before_root`` into ``after_root``."""
-    return list(_compare(before_root, after_root))
+def diff(
+    before_root: etree._Element,
+    after_root: etree._Element,
+    show: Show = serialize,
+) -> list[Change]:
+    """Every change that turns ``before_root`` into ``after_root``.
+
+    ``show`` writes the XML snippets; differences are found on the real content.
+    """
+    return list(_compare(before_root, after_root, show))

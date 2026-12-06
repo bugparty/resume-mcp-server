@@ -13,7 +13,6 @@ import logging
 import re
 from pathlib import PurePosixPath
 
-import rapidfuzz
 from fs.errors import FSError
 from lxml import etree
 
@@ -35,13 +34,6 @@ _VERSION_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.\-]*$")
 
 class ResumeNotFoundError(FileNotFoundError):
     """The requested resume version does not exist."""
-
-
-class SectionNotFoundError(KeyError):
-    """The requested section id does not exist in a resume version."""
-
-    def __str__(self) -> str:  # KeyError would repr() the message
-        return str(self.args[0]) if self.args else ""
 
 
 def validate_version_name(version_name: str) -> str:
@@ -162,6 +154,12 @@ def load_document(version_name: str) -> etree._Element:
     return _parse(read_bytes(version_name), _filename(version_name))
 
 
+def load_snapshot(version_name: str) -> tuple[etree._Element, str]:
+    """A version and the revision of exactly the bytes it was read from."""
+    data = read_bytes(version_name)
+    return _parse(data, _filename(version_name)), document.revision(data)
+
+
 def load_model(version_name: str) -> Resume:
     return from_xml(load_document(version_name))
 
@@ -227,21 +225,3 @@ def delete_resume(version_name: str) -> None:
 
 def section_ids(root: etree._Element) -> list[str]:
     return [section.get("id") for section in document.sections(root)]
-
-
-def find_section(
-    root: etree._Element, section_id: str, *, version_name: str = ""
-) -> etree._Element:
-    """Return the section element (by reference) or raise with a suggestion."""
-    for section in document.sections(root):
-        if section.get("id") == section_id:
-            return section
-
-    available = section_ids(root)
-    where = f" in version '{version_name}'" if version_name else ""
-    message = f"Section '{section_id}' not found{where}."
-    match = rapidfuzz.process.extractOne(section_id, available) if available else None
-    if match:
-        message += f" Did you mean '{match[0]}'?"
-    message += f" Available section ids: header, {', '.join(available)}"
-    raise SectionNotFoundError(message)

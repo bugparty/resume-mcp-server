@@ -8,7 +8,9 @@ projects.
 
 Resumes are stored as XML (one file per version), validated against
 [schemas/resume.xsd](schemas/resume.xsd). The content is separate from the
-template that prints it, and nothing invalid is ever saved.
+template that prints it. The assistant reads and edits any element by a path
+such as `experience/entry[@id='k7']/bullet[2]`; every edit is validated as a
+whole before it is saved, and returns only what changed.
 
 ## Quick start
 
@@ -55,7 +57,8 @@ All tools address a resume by `version_name` (e.g. `resume`, without
 | Area | Tools |
 |---|---|
 | Versions | `list_resume_versions`, `create_resume_version`, `copy_resume_version`, `delete_resume_version` |
-| Reading | `load_complete_resume`, `list_resume_sections` |
+| Reading | `load_complete_resume`, `list_resume_sections`, `read_resume` |
+| Editing | `edit_resume`, `replace_resume_text` |
 | Search | `search_resume_entries`, `build_vector_index`, `get_vector_index_status` |
 | Export | `export_resume`, `preview_resume` |
 | Help | `get_resume_format`, `diagnose_filesystems` |

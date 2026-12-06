@@ -31,7 +31,8 @@ SECTIONS = {
         "copy_resume_version",
         "delete_resume_version",
     ],
-    "Reading": ["load_complete_resume", "list_resume_sections"],
+    "Reading": ["load_complete_resume", "list_resume_sections", "read_resume"],
+    "Editing": ["edit_resume", "replace_resume_text"],
     "Semantic search": [
         "build_vector_index",
         "search_resume_entries",

@@ -34,7 +34,7 @@ from resume_platform.infrastructure.filesystem import (
     is_initialized,
 )
 from resume_platform.infrastructure.settings import get_settings
-from resume_platform.resume import versions, views
+from resume_platform.resume import editing, versions, views
 from resume_platform.resume.repository import list_versions
 
 from .prompts import RESUME_AGENT_PROMPT, resume_format_doc
@@ -42,6 +42,13 @@ from .prompts import RESUME_AGENT_PROMPT, resume_format_doc
 VersionName = Annotated[
     str,
     Field(description="Resume version name without .xml, e.g. 'resume'."),
+]
+Revision = Annotated[
+    str | None,
+    Field(
+        description="The revision you read; if the resume has changed since, "
+        "nothing is edited."
+    ),
 ]
 
 
@@ -93,6 +100,88 @@ def list_resume_sections(version_name: VersionName) -> dict[str, Any]:
     title, whether they are hidden and how many records they hold."""
     sections = views.list_sections(version_name)
     return {"version_name": version_name, "sections": sections, "total": len(sections)}
+
+
+def read_resume(
+    version_name: VersionName,
+    path: Annotated[
+        str,
+        Field(
+            description="Element to read, e.g. 'header', 'experience', "
+            "\"experience/entry[@id='k7']/bullet[2]\". Empty for the whole resume."
+        ),
+    ] = "",
+    include_jd: Annotated[
+        bool,
+        Field(description="Return the text of meta/jd instead of a placeholder."),
+    ] = False,
+) -> str:
+    """Read the XML of an element, preceded by a revision comment."""
+    return editing.read(version_name, path, include_jd)
+
+
+# --- Editing ------------------------------------------------------------------
+
+
+def edit_resume(
+    version_name: VersionName,
+    op: Annotated[
+        editing.EditOp,
+        Field(
+            description="replace the element (same element name), insert_before or "
+            "insert_after it, append as its last children, delete it, or move it "
+            "among its siblings."
+        ),
+    ],
+    path: Annotated[
+        str,
+        Field(
+            description="The element to act on; it must match exactly one. Empty "
+            "means the whole resume (replace or append)."
+        ),
+    ],
+    xml: Annotated[
+        str | None,
+        Field(description="The element(s) to write; not for delete or move."),
+    ] = None,
+    to: Annotated[
+        str | None,
+        Field(
+            description="move only: path of the sibling to move in front of; omit "
+            "to move to the end."
+        ),
+    ] = None,
+    revision: Revision = None,
+) -> dict[str, Any]:
+    """Change one element of a resume. The whole result is validated; on any
+    error nothing is saved.
+
+    Returns only what changed (`change`, `location`, `after` or `before`, one
+    neighbour on each side; a `changes` list if there are several), the new
+    `revision` and `warnings`.
+    """
+    return editing.edit(version_name, op, path, xml, to, revision)
+
+
+def replace_resume_text(
+    version_name: VersionName,
+    old_text: Annotated[
+        str,
+        Field(description="Exact snippet of the XML; must match exactly once."),
+    ],
+    new_text: Annotated[str, Field(description="Replacement; empty deletes.")],
+    path: Annotated[
+        str,
+        Field(
+            description="Element to search in; empty for the whole resume. Give it "
+            "for old_text spanning lines, copied from a read of that element."
+        ),
+    ] = "",
+    revision: Revision = None,
+) -> dict[str, Any]:
+    """Replace one exact snippet of a resume's XML, for small edits. Returns the
+    same compact result as edit_resume."""
+    return editing.replace_text(version_name, old_text, new_text, path, revision)
 
 
 # --- Semantic search ----------------------------------------------------------
@@ -261,6 +350,10 @@ TOOLS: tuple[ToolSpec, ...] = (
     # reading
     _read(load_complete_resume),
     _read(list_resume_sections),
+    _read(read_resume),
+    # editing
+    _write(edit_resume, destructive=True),
+    _write(replace_resume_text),
     # search
     ToolSpec(build_vector_index, read_only=False),
     _read(search_resume_entries),

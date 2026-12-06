@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import re
 
+import rapidfuzz
 from lxml import etree
 
 from .document import RESERVED_IDS, sections
@@ -52,6 +53,12 @@ def _steps(path: str) -> list[re.Match[str]]:
     )
 
 
+def _top_level_hint(root: etree._Element, name: str) -> str:
+    names = ["meta", "header", "layout", *(s.get("id") for s in sections(root))]
+    closest = rapidfuzz.process.extractOne(name, names)
+    return f" Did you mean '{closest[0]}'? Top-level names: {', '.join(names)}"
+
+
 def resolve(root: etree._Element, path: str) -> etree._Element:
     """The one element ``path`` names; ``ValueError`` if none or several do."""
     if not path:
@@ -71,10 +78,13 @@ def resolve(root: etree._Element, path: str) -> etree._Element:
                 child for child in found if child.get(step["attr"]) == step["value"]
             ]
         if len(found) != 1:
-            raise ValueError(
+            message = (
                 f"Path '{path}': step '{step.group()}' matched {len(found)} "
                 "elements; a path must name exactly one."
             )
+            if depth == 0 and not found:
+                message += _top_level_hint(root, name)
+            raise ValueError(message)
         current = found[0]
     return current
 

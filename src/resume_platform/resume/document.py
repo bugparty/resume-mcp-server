@@ -41,6 +41,19 @@ NAMED_SKILLS = ("programming_languages", "frameworks", "cloud", "databases", "to
 #: section holds only elements, so there is nothing to collapse there.
 MULTILINE_TAGS = frozenset({"notes", "jd", "description", "summary"})
 INLINE_TAGS = frozenset({"b", "i", "code", "a"})
+#: The written order of meta; the schema allows any.
+META_ORDER = (
+    "created",
+    "modified",
+    "company",
+    "role",
+    "job_url",
+    "status",
+    "applied_date",
+    "contact",
+    "notes",
+    "jd",
+)
 DECLARATION = '<?xml version="1.0" encoding="UTF-8"?>\n'
 INDENT = "  "
 
@@ -196,7 +209,14 @@ def parse(
 
 
 def arrange(root: etree._Element) -> None:
-    """Move the section elements into the sequence ``layout/order`` gives."""
+    """Put ``meta`` first with its fields in order, and move the section
+    elements into the sequence ``layout/order`` gives."""
+    meta = root.find("meta")
+    if meta is not None:
+        root.insert(0, meta)
+        rank = {tag: index for index, tag in enumerate(META_ORDER)}
+        for child in sorted(meta, key=lambda c: rank.get(c.tag, len(rank))):
+            meta.append(child)
     by_id = {section.get("id"): section for section in sections(root)}
     for ref in root.iterfind("layout/order/ref"):
         section = by_id.pop(ref.get("id"), None)

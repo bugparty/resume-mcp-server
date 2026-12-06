@@ -12,6 +12,9 @@ src/resume_platform/
 │   ├── document.py        # safe XML parsing, XSD validation, canonical form
 │   ├── model.py           # the resume as template-neutral data
 │   ├── ids.py             # stable record ids
+│   ├── locate.py          # paths naming one element
+│   ├── changes.py         # what differs between two states, compactly
+│   ├── editing.py         # read / edit by path, validated before saving
 │   ├── repository.py      # <version>.xml persistence, name validation
 │   ├── versions.py        # create / copy / describe / delete versions
 │   └── views.py           # Markdown preview and section list
@@ -55,6 +58,13 @@ start from `templates/resume_template.xml`.
 Storage is canonical: `save_document` validates and serialises one way, and a
 failed save writes nothing. The server refuses to start while unmigrated YAML
 versions remain in storage.
+
+Editing (`resume/editing.py`) works on a copy: apply one operation, keep the
+server's meta timestamps and an unmentioned job description, keep
+`layout/order` in step with the sections, validate the whole document, and
+only then save. A per-version lock and the optional `revision` (a hash of the
+stored file) keep edits from overwriting each other. The result lists only the
+changed elements.
 
 Templates, the Markdown preview and vector search read the data model
 (`resume/model.py`), not the XML. A template is a package directory such as

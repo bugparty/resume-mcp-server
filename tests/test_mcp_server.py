@@ -29,6 +29,13 @@ EXPECTED_TOOLS: dict[str, tuple[set[str], set[str], bool]] = {
     "delete_resume_version": ({"version_name"}, set(), False),
     "load_complete_resume": ({"version_name"}, set(), True),
     "list_resume_sections": ({"version_name"}, set(), True),
+    "read_resume": ({"version_name"}, {"path", "include_jd"}, True),
+    "edit_resume": ({"version_name", "op", "path"}, {"xml", "to", "revision"}, False),
+    "replace_resume_text": (
+        {"version_name", "old_text", "new_text"},
+        {"path", "revision"},
+        False,
+    ),
     "build_vector_index": (set(), {"force_rebuild"}, False),
     "search_resume_entries": (
         {"query"},
@@ -102,6 +109,16 @@ def test_parameters_are_documented_and_enums_exposed() -> None:
     assert export["format"]["enum"] == ["pdf", "overleaf", "xml"]
     assert "description" in export["version_name"]
     assert "description" in export["format"]
+    edit = tools["edit_resume"].inputSchema["properties"]
+    assert edit["op"]["enum"] == [
+        "replace",
+        "insert_before",
+        "insert_after",
+        "append",
+        "delete",
+        "move",
+    ]
+    assert all("description" in prop for prop in edit.values())
 
 
 def test_destructive_tools_are_flagged() -> None:
@@ -167,6 +184,44 @@ def test_reading_tools() -> None:
     assert sections["total"] == len(sections["sections"])
 
 
+def test_editing_over_mcp() -> None:
+    read = call("read_resume", version_name="resume", path="header/email")
+    revision = read.split()[2]
+    assert read.endswith("<email>test@example.com</email>")
+
+    edited = call(
+        "edit_resume",
+        version_name="resume",
+        op="replace",
+        path="header/email",
+        xml="<email>new@example.com</email>",
+        revision=revision,
+    )
+    assert edited["location"] == "header/email"
+
+    replaced = call(
+        "replace_resume_text",
+        version_name="resume",
+        old_text="new@example.com",
+        new_text="other@example.com",
+    )
+    assert replaced["after"] == "<email>other@example.com</email>"
+    whole = call("read_resume", version_name="resume")
+    assert "other@example.com" in whole and "<resume" in whole
+
+
+def test_editing_errors_over_mcp() -> None:
+    error = call_error(
+        "edit_resume", version_name="resume", op="delete", path="header/first_name"
+    )
+    assert "first_name" in error and "line" in error
+    assert "matched 0" in call_error(
+        "read_resume", version_name="resume", path="nosuch"
+    )
+    # Invalid enum values are rejected by schema validation before the tool runs.
+    call_error("edit_resume", version_name="resume", op="explode", path="header")
+
+
 def test_server_refuses_unmigrated_storage() -> None:
     from resume_platform.infrastructure.filesystem import get_resume_fs
 
@@ -189,11 +244,11 @@ def test_write_tools_mark_vector_index_stale(monkeypatch) -> None:
     assert reasons == []
 
     call("copy_resume_version", source_version="resume", target_version="x")
-    call("delete_resume_version", version_name="x")
-    assert reasons == ["copy_resume_version", "delete_resume_version"]
+    call("edit_resume", version_name="x", op="delete", path="header/email")
+    assert reasons == ["copy_resume_version", "edit_resume"]
 
     call_error("delete_resume_version", version_name="resume")
-    assert reasons == ["copy_resume_version", "delete_resume_version"]
+    assert reasons == ["copy_resume_version", "edit_resume"]
 
 
 def test_search_tools_delegate_to_vector_search(monkeypatch) -> None:

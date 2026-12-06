@@ -64,6 +64,14 @@ def test_resolve_errors(root, path, message) -> None:
         resolve(root, path)
 
 
+def test_unknown_section_suggests_the_closest(root) -> None:
+    with pytest.raises(ValueError) as caught:
+        resolve(root, "experiance/entry")
+    message = str(caught.value)
+    assert "Did you mean 'experience'?" in message
+    assert "meta, header, layout, summary" in message
+
+
 def test_path_of_round_trips(root) -> None:
     for element in root.iter():
         assert resolve(root, path_of(element)) is element, path_of(element)
