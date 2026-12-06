@@ -1,0 +1,184 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<resume lang="en">
+  <meta>
+    <modified>2026-12-06T02:40:49Z</modified>
+  </meta>
+  <header>
+    <first_name>Bowen</first_name>
+    <last_name>Han</last_name>
+    <label>AI Infrastructure Engineer</label>
+    <email>fancycode@gmail.com</email>
+    <phone>+1-310-254-0932</phone>
+    <location>
+      <address>Riverside, CA</address>
+    </location>
+    <profile network="github" username="bugparty" url="https://github.com/bugparty"/>
+    <profile network="linkedin" username="bowenhan" url="https://linkedin.com/in/bowenhan"/>
+  </header>
+  <layout template="awesome-cv">
+    <order>
+      <ref id="summary"/>
+      <ref id="education"/>
+      <ref id="skills"/>
+      <ref id="experience"/>
+      <ref id="projects"/>
+    </order>
+  </layout>
+  <summary id="summary" title="Summary">
+    <bullet>AI Infrastructure Engineer with 9+ years of experience in AI and software systems, from early Android/Android OS work at Baidu/Meituan to modern LLM fine-tuning and reinforcement learning.</bullet>
+    <bullet>Specialized in building intelligent agent systems using LLM-based architectures (DeepSeek, LLaMA), RL algorithms (PPO, DQN), and frameworks like FastMCP, LangChain, LangGraph, and FastAPI.</bullet>
+    <bullet>Enable enterprises to deploy cost-efficient local agent systems by fine-tuning smaller models (8B-32B) with RL, eliminating expensive ChatGPT API dependencies and reducing inference costs by orders of magnitude; currently pursuing Master's in Computer Engineering at UC Riverside.</bullet>
+  </summary>
+  <education id="education" title="Education">
+    <entry id="gi">
+      <degree>Master of Science in Computer Engineering</degree>
+      <institution>University of California Riverside</institution>
+      <start>2024-09</start>
+      <end>2026-06</end>
+    </entry>
+    <entry id="sr">
+      <degree>NVIDIA CUDA on ARM Certification</degree>
+      <institution>NVIDIA China Official Certification</institution>
+      <start>2020</start>
+      <bullet>Earned official certification from NVIDIA China by passing the CUDA on ARM examination, demonstrating proficiency in parallel computing and GPU optimization on ARM-based heterogeneous systems.</bullet>
+    </entry>
+  </education>
+  <skills id="skills" title="Technical Skills">
+    <programming_languages>
+      <item>C++</item>
+      <item>Java</item>
+      <item>Python</item>
+      <item>JavaScript</item>
+      <item>Rust</item>
+      <item>Go</item>
+    </programming_languages>
+    <frameworks label="Frameworks &amp; Tools">
+      <item>PyTorch</item>
+      <item>LLaMA</item>
+      <item>FastMCP</item>
+      <item>LangChain</item>
+      <item>LangGraph</item>
+      <item>FastAPI</item>
+      <item>Docker</item>
+      <item>Android Studio</item>
+      <item>React</item>
+      <item>Git</item>
+    </frameworks>
+    <group category="Technologies">
+      <item>RL (PPO</item>
+      <item>DQN)</item>
+      <item>LLM Fine-tuning</item>
+      <item>NLP</item>
+      <item>Android OS</item>
+      <item>WebAssembly</item>
+      <item>CI/CD</item>
+    </group>
+  </skills>
+  <experience id="experience" title="Experience">
+    <entry id="u6">
+      <position>Infrastructure / ML Systems Engineer</position>
+      <company>Brix</company>
+      <location>San Francisco, USA</location>
+      <start>2025-01</start>
+      <end>present</end>
+      <bullet>Identified latency bottleneck in production LLM inference pipeline; optimized through CUDA kernel optimization on NVIDIA GPUs, reducing inference latency by 35% and enabling massive scale-out for production workloads.</bullet>
+      <bullet>Architected distributed inference pipeline supporting 1000+ concurrent requests with sub-second response time, enabling multi-tenant deployment at enterprise scale.</bullet>
+      <bullet>Developed automated data acquisition pipelines by reverse engineering competitor APIs and analyzing network protocols, reducing manual data collection effort by 80% and enabling continuous model retraining loops.</bullet>
+      <bullet>Implemented end-to-end MLOps workflow using Kubernetes and CI/CD, automating continuous training and deployment of AI models and reducing deployment time from hours to minutes.</bullet>
+      <bullet>Open-source contributor to llama.cpp ggml CUDA kernels; optimized key operators achieving 35% speedup, improving inference performance across thousands of users.</bullet>
+    </entry>
+    <entry id="no">
+      <position>Senior Technical Lead</position>
+      <company>AparaVR</company>
+      <start>2022-01</start>
+      <end>2023-05</end>
+      <bullet>Led Android OS development for Li Auto in-vehicle infotainment system across a team of 5; managed ARM-based Android board bring-up from bootloader to production, reducing time-to-market by 3 months.</bullet>
+      <bullet>Customized Android framework and Display layer for in-vehicle rendering requirements; developed C++ services to optimize graphics performance for real-time 3D rendering in automotive environment.</bullet>
+    </entry>
+    <entry id="rz">
+      <position>Luci Glasses - Android System Developer</position>
+      <company>ShadowCreator</company>
+      <start>2021-05</start>
+      <end>2021-08</end>
+      <bullet>Wrote user space drivers for USB IMU sensors and developed Android virtual mouse driver.</bullet>
+      <bullet>Worked on Android system framework, implementing dynamic switching between system and USB sensors.</bullet>
+      <bullet>Performed Android and C++ reverse engineering to analyze competitor implementations; tuned sensor fusion algorithms using Matlab.</bullet>
+      <bullet>Technologies: AOSP, Android OS, C++, Java, Matlab, USB, sensor fusion.</bullet>
+    </entry>
+    <entry id="us">
+      <position>Full Stack Engineer</position>
+      <company>Rolling Blocks</company>
+      <location>Startup</location>
+      <start>2018-06</start>
+      <end>2020-01</end>
+      <bullet>Developed Ethereum smart contracts and dApps; worked on secondary development of a distributed exchange.</bullet>
+      <bullet>Built and maintained a CDN cluster, reducing traffic costs by tenfold; developed content factory, WeChat crawler, and WordPress load-balancing.</bullet>
+      <bullet>Technologies: React, Ethereum, Docker, Nginx, Minio, RabbitMQ, Scrapy, Node.js, Express, MongoDB.</bullet>
+    </entry>
+    <entry id="gs">
+      <position>Android Developer</position>
+      <company>Meituan.com</company>
+      <location>Finance</location>
+      <start>2016-11</start>
+      <end>2018-03</end>
+      <bullet>Led development of POS machine launcher and participated in core cashier client serving 100K+ merchants; implemented fast boot and low-latency payment processing for high-transaction-volume scenarios.</bullet>
+      <bullet>Diagnosed performance bottleneck in barcode scanning module causing checkout delays; migrated image encoding/decoding from CPU to GPU using RenderScript, achieving 5x performance improvement and reducing per-transaction processing time from 3s to &lt;1s.</bullet>
+      <bullet>Performed reverse engineering of competitor Android and Windows POS implementations to analyze encryption algorithms and business logic, enabling feature parity and security hardening.</bullet>
+    </entry>
+    <entry id="ss">
+      <position>C++ Engineer</position>
+      <company>Meituan.com</company>
+      <location>Innovation Business Department</location>
+      <start>2015-09</start>
+      <end>2016-11</end>
+      <bullet>Developed core components of cross-platform cloud storage SDK in C++ with high reliability requirements; implemented intelligent file segmentation, corruption verification, and resume-interrupted-transfer logic, reducing failed upload rate by 30%.</bullet>
+      <bullet>Contributed to Windows graphical client for cloud storage serving 100K+ enterprise users (company employees); implemented file browsing, upload/download queue management, and intuitive UI for large-scale internal deployment.</bullet>
+    </entry>
+    <entry id="nh">
+      <position>Prototype Engineer</position>
+      <company>Baidu</company>
+      <location>IDL Human-Computer Interaction</location>
+      <start>2014-04</start>
+      <end>2014-07</end>
+      <bullet>Assisted human-computer interaction researchers in developing interaction prototypes for smart devices and Android devices.</bullet>
+    </entry>
+    <entry id="mc">
+      <position>Test Development Intern</position>
+      <company>Baidu</company>
+      <location>Search Department</location>
+      <start>2013-07</start>
+      <end>2013-10</end>
+      <bullet>Assisted in developing front and back end of Baidu's mobile search using PHP; submitted patches to ThinkPHP.</bullet>
+      <bullet>Wrote e2e automation test scripts in JavaScript and Linux shell; mentored other interns and contractors.</bullet>
+    </entry>
+  </experience>
+  <projects id="projects" title="Projects">
+    <entry id="fo">
+      <name>CPU L1 Cache Simulator for GEMM Performance Analysis</name>
+      <organization>Performance Optimization Research</organization>
+      <start>2024</start>
+      <bullet>Built a CPU L1 cache simulator to visualize memory access patterns and cache behavior under different matrix multiplication algorithms and loop traversal orders; deployed as interactive web demo (<a href="https://huggingface.co/spaces/bowmanhan/gemm-visualizer">huggingface.co/spaces/bowmanhan/gemm-visualizer</a>).</bullet>
+      <bullet>Implemented cache hit/miss rate tracking and memory access pattern analysis for GEMM (General Matrix Multiplication) workloads, demonstrating how loop ordering (row-major vs. column-major) significantly impacts cache locality and performance.</bullet>
+      <bullet>Analyzed cache line contention, working set size, and data reuse patterns across different GEMM implementations; generated detailed visualizations of cache state evolution and memory access sequences.</bullet>
+      <bullet>Insights directly applicable to GPU architecture optimization: understanding memory hierarchy, cache line utilization, and prefetch behavior for designing efficient GPU kernels and optimizing memory access in compute-intensive workloads. (<a href="https://github.com/bugparty/gemm_visualizations">github.com/bugparty/gemm_visualizations</a>)</bullet>
+    </entry>
+    <entry id="kc">
+      <name>GPU Architecture Performance Analysis with GPGPU-Sim</name>
+      <organization>UC Riverside GPU Architecture Course</organization>
+      <start>2024</start>
+      <bullet>Profiled CUDA kernels using GPGPU-Sim architecture simulator to understand GPU performance characteristics and identify optimization opportunities.</bullet>
+      <bullet>Analyzed critical GPU performance metrics including SM occupancy (streaming multiprocessor thread utilization), memory coalescing patterns (global memory access efficiency), cache behavior (L1/L2 cache hit rates and contention), and warp divergence (control flow divergence impact on thread execution).</bullet>
+      <bullet>Measured and compared kernel execution across different block/thread configurations and memory access patterns; identified bottlenecks in memory bandwidth utilization, cache efficiency, and thread scheduling.</bullet>
+      <bullet>Insights directly informed understanding of GPU hardware constraints and trade-offs in kernel design, essential for optimizing CUDA code for production GPU systems.</bullet>
+    </entry>
+    <entry id="n7">
+      <name>LLaMA.cpp GGML CUDA Kernel Optimization</name>
+      <organization>LLaMA.cpp Open Source Contribution</organization>
+      <start>2024</start>
+      <end>2024</end>
+      <bullet>Identified performance bottleneck in GGML operators limiting GPU throughput; optimized critical kernels through elegant index calculation strategies, efficient division implementations, and SM occupancy tuning, achieving 35% speedup.</bullet>
+      <bullet>Analyzed kernel launch configurations and thread scheduling; redesigned for improved resource utilization, enabling higher GPU occupancy and throughput across diverse NVIDIA architectures.</bullet>
+      <bullet>Contributions merged to production LLaMA.cpp deployments, impacting inference latency for thousands of users across GPU inference systems.</bullet>
+    </entry>
+  </projects>
+</resume>

@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<resume lang="en">
+  <meta>
+    <modified>2026-12-06T02:40:49Z</modified>
+  </meta>
+  <header>
+    <first_name>Bowen</first_name>
+    <last_name>Han</last_name>
+    <label>Backend &amp; Mobile Engineer</label>
+    <email>fancycode@gmail.com</email>
+    <phone>+1-310-254-0932</phone>
+    <location>
+      <address>Riverside, CA</address>
+    </location>
+    <profile network="github" username="bugparty" url="https://github.com/bugparty"/>
+    <profile network="stackoverflow" url="https://stackoverflow.com/users/502648"/>
+  </header>
+  <layout template="awesome-cv">
+    <order>
+      <ref id="summary"/>
+      <ref id="skills"/>
+      <ref id="projects"/>
+      <ref id="experience"/>
+      <ref id="education"/>
+    </order>
+  </layout>
+  <summary id="summary" title="Summary" hidden="true">
+    <bullet>Software Engineer with 3 years of experience building distributed systems, backend services, and mobile applications; relocated from China to US for Master's degree and seeking long-term product engineering role at established tech company.</bullet>
+    <bullet>Strong foundation in backend development (Python, C++, Java), cloud infrastructure (AWS: EC2, S3, Lambda, RDS, ALB, CloudWatch), and Android systems programming; proven ability to build scalable applications and optimize system performance.</bullet>
+    <bullet>Currently pursuing Master's in Computer Engineering at UC Riverside with focus on distributed systems and software engineering; passionate about building consumer-facing products that directly impact millions of users.</bullet>
+  </summary>
+  <skills id="skills" title="Technical Skills">
+    <programming_languages>
+      <item>Python</item>
+      <item>Java</item>
+      <item>C++</item>
+      <item>JavaScript</item>
+      <item>SQL</item>
+    </programming_languages>
+    <group category="Backend &amp; Distributed Systems">
+      <item>FastAPI</item>
+      <item>REST APIs</item>
+      <item>RabbitMQ</item>
+      <item>Redis</item>
+      <item>asyncio</item>
+      <item>microservices architecture</item>
+      <item>distributed web scraping</item>
+    </group>
+    <cloud label="Cloud &amp; Infrastructure">
+      <item>AWS (EC2</item>
+      <item>S3</item>
+      <item>Lambda</item>
+      <item>RDS</item>
+      <item>ALB</item>
+      <item>CloudFront</item>
+      <item>CloudWatch)</item>
+      <item>Docker</item>
+      <item>Kubernetes</item>
+      <item>CI/CD</item>
+      <item>monitoring (Prometheus</item>
+      <item>Grafana)</item>
+    </cloud>
+    <group category="Mobile Development">
+      <item>Android (Java)</item>
+      <item>WebView</item>
+      <item>Chromium browser kernel</item>
+      <item>hybrid app architecture</item>
+      <item>JNI (Java Native Interface)</item>
+    </group>
+    <group category="Web Technologies">
+      <item>JavaScript</item>
+      <item>React</item>
+      <item>HTML/CSS</item>
+      <item>web performance optimization</item>
+    </group>
+    <databases>
+      <item>PostgreSQL</item>
+      <item>MySQL</item>
+      <item>Redis</item>
+      <item>SQLite</item>
+    </databases>
+    <tools label="Tools &amp; Practices">
+      <item>Git</item>
+      <item>Linux</item>
+      <item>Nginx</item>
+      <item>system-level debugging</item>
+      <item>performance optimization</item>
+    </tools>
+  </skills>
+  <projects id="projects" title="Projects" hidden="true">
+    <entry id="r0">
+      <name>Resume Agent MCP Platform</name>
+      <organization>Personal Project</organization>
+      <start>2025</start>
+      <end>present</end>
+      <bullet>Built a production-oriented resume editing platform around MCP with strongly constrained Markdown-to-YAML round-tripping, enabling reliable section-level and whole-resume edits without breaking schema validity.</bullet>
+      <bullet>Implemented semantic retrieval and RAG workflows over resume and job-description data, improving targeted resume tailoring through structured search across experience, projects, and skills content.</bullet>
+      <bullet>Designed flexible text-editing tools with precise replace/insert/delete operations on abstracted resume text views, balancing agent autonomy with strict formatting and validation guarantees.</bullet>
+      <bullet>Abstracted artifact persistence behind a filesystem/S3-compatible storage layer, enabling portable resume, PDF, and LaTeX asset management across local and remote environments.</bullet>
+      <bullet>Deployed LaTeX compilation as a distributed Kubernetes-backed service with elastic scaling, decoupling PDF generation from the core MCP server and improving throughput and operational isolation under concurrent workloads.</bullet>
+    </entry>
+  </projects>
+  <experience id="experience" title="Experience">
+    <entry id="gb">
+      <position>Intern Backend Engineer</position>
+      <company>Brix</company>
+      <location>San Francisco, CA</location>
+      <start>2025-01</start>
+      <end>2026-02</end>
+      <bullet>Developed Gmail integration service using Python and FastAPI with OAuth 2.0 authentication and Gmail API; implemented real-time email notification system using Gmail push notifications and Cloud Pub/Sub webhooks to deliver instant updates for incoming messages.</bullet>
+      <bullet>Architected background job processing system with RabbitMQ for handling async email operations (search, send, label management); designed rate limiting and quota management to stay within Gmail API limits while maintaining responsive user experience.</bullet>
+      <bullet>Optimized database query performance by redesigning PostgreSQL schema and adding strategic indexes; reduced average query latency from 2s to 200ms and improved system responsiveness.</bullet>
+      <bullet>Deployed services using Docker and Kubernetes with automated CI/CD pipelines; implemented monitoring and alerting with Prometheus and Grafana for production system health tracking.</bullet>
+      <bullet>Technologies: Python, FastAPI, Gmail API, OAuth 2.0, Cloud Pub/Sub, Docker, Kubernetes, PostgreSQL, Redis, RabbitMQ, REST APIs, asyncio.</bullet>
+    </entry>
+    <entry id="bc">
+      <position>Mobile Engineer</position>
+      <company>AparaVR</company>
+      <location>Hybrid App Platform</location>
+      <start>2022-01</start>
+      <end>2023-05</end>
+      <bullet>Developed hybrid mobile application framework by customizing Android WebView and browser kernel (Chromium-based); implemented JavaScript-to-native bridge for seamless communication between web content and native Android features.</bullet>
+      <bullet>Debugged critical production bug causing 100% black screen crashes in customer's VR application; traced issue through entire stack from JavaScript API layer through bridge layer to C++ kernel implementation, identifying race condition in resource initialization that occurred only under specific timing conditions.</bullet>
+      <bullet>Optimized WebView rendering performance and memory usage for complex web applications; reduced initial load time by 40% through asset preloading, lazy loading strategies, and intelligent caching mechanisms.</bullet>
+      <bullet>Built native Android modules in Java and C++ for camera access, file system operations, and device sensors; exposed these capabilities to web layer through secure bridge APIs with permission management.</bullet>
+      <bullet>Collaborated with frontend team to design hybrid architecture supporting both web-based UI and native components; enabled rapid iteration on features while maintaining native app performance and user experience.</bullet>
+      <bullet>Technologies: Android (Java), WebView, Chromium, JavaScript bridge, C++ (JNI), AOSP, hybrid app architecture, cross-layer debugging.</bullet>
+    </entry>
+    <entry id="jw">
+      <position>Backend Engineer</position>
+      <company>Rolling Blocks</company>
+      <location>Startup</location>
+      <start>2021</start>
+      <end>2022</end>
+      <bullet>Built and maintained high-availability content delivery infrastructure on AWS, serving 10M+ monthly requests; designed auto-scaling architecture using EC2, CloudFront CDN, and S3 for static assets, reducing hosting costs by 10x through intelligent caching and load distribution.</bullet>
+      <bullet>Developed distributed web crawling system using Python and RabbitMQ on AWS Lambda for serverless task processing; implemented rate limiting and proxy rotation to handle 100K+ daily crawl requests while maintaining compliance.</bullet>
+      <bullet>Architected WordPress multi-site deployment with Application Load Balancer (ALB) distributing traffic across multiple EC2 instances and RDS (MySQL) for database persistence; configured auto-scaling policies and CloudWatch monitoring for 99.9% uptime.</bullet>
+      <bullet>Technologies: AWS (EC2, S3, CloudFront, Lambda, RDS, ALB, CloudWatch), Docker, Nginx, RabbitMQ, Python (Scrapy), Node.js, Express, React.</bullet>
+    </entry>
+  </experience>
+  <education id="education" title="Education">
+    <entry id="gi">
+      <degree>Master of Science in Computer Engineering</degree>
+      <institution>University of California Riverside</institution>
+      <start>2024-09</start>
+      <end>2026-06</end>
+    </entry>
+    <entry id="ka">
+      <degree>Bachelor's Degree in Software Engineering</degree>
+      <institution>Hebei University of Economics and Business</institution>
+      <start>2011-09</start>
+      <end>2015-06</end>
+    </entry>
+  </education>
+</resume>
