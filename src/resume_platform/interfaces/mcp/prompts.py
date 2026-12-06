@@ -28,7 +28,10 @@ as `resume` or `resume_google_swe`, without `.xml`):
 
 - Dates are YYYY, YYYY-MM or YYYY-MM-DD; `end` may be `present`.
 - Only <b>, <i>, <code> and <a href> format text, and only in bullets, skill
-  items and entry headings. Escape & as &amp; and < as &lt;.
+  items and the bold entry title (company, project name, institution, the
+  organization of a volunteering or generic entry). The small-caps line under
+  it (position, degree, a project's organization, a generic entry's title) is
+  plain text, and a save with tags there is rejected. Escape & as &amp; and < as &lt;.
 - A path names one element: `experience/entry[@id='k7']/bullet[2]`,
   `header/email`, `layout/order`, `meta/jd`. Positions count from 1.
 - `get_resume_format` returns the full schema and an example of every section.
@@ -69,6 +72,13 @@ Anything outside the schema is rejected with its line number. The server also
 requires every section to be listed in `layout/order`, and a semantic section
 (summary, experience, ...) to appear once with `id` equal to its name; `list`
 and `entries` may repeat under any other id.
+
+Inline formatting (`<b>`, `<i>`, `<code>`, `<a href>`) is allowed in bullets,
+skill items and the bold entry title: company, project name, institution, and
+the organization of a volunteering or generic entry. The small-caps line under
+it is plain text: `position`, `degree`, a project's `organization` and a generic
+entry's `title`. A save with tags there is rejected, because small caps would
+lose the italics and show code in a proportional font.
 
 ## Schema (XSD)
 

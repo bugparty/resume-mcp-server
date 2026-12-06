@@ -67,6 +67,16 @@ ENTRY_FIELDS = {
     "education": ("degree", "institution"),
     "entries": ("title", "organization"),
 }
+#: (section kind, element) the template sets in small caps; the schema allows no
+#: formatting in them, so Markdown there stays literal.
+PLAIN_ENTRY_TAGS = frozenset(
+    {
+        ("experience", "position"),
+        ("education", "degree"),
+        ("entries", "title"),
+        ("projects", "organization"),
+    }
+)
 #: Entry types in which the organization element may be left out.
 OPTIONAL_ORGANIZATION = frozenset({"projects", "entries"})
 SECTION_KEYS = {
@@ -315,10 +325,11 @@ class _Converter:
         if "*" in "".join(element.itertext()):
             self.notes.append(f"{where}: '*' kept literally in {text!r}")
 
-    def title(self, parent, tag: str, value: Any, where: str):
+    def title(self, parent, tag: str, value: Any, where: str, plain: bool = False):
         """A title or skill item: the old PDF printed any Markdown in these."""
-        element = self.add(parent, tag, value, where, inline=self.markdown_everywhere)
-        if element is not None and not self.markdown_everywhere:
+        inline = self.markdown_everywhere and not plain
+        element = self.add(parent, tag, value, where, inline=inline)
+        if element is not None and not inline:
             text = element.text
             if "*" in text or _LINK.search(text):
                 self.notes.append(
@@ -414,12 +425,18 @@ class _Converter:
             data, ("title", "organization", "location", "period", "bullets"), where
         )
         entry = etree.SubElement(section, "entry")
-        if self.title(entry, title_tag, data.get("title"), where) is None:
+        title_plain = (kind, title_tag) in PLAIN_ENTRY_TAGS
+        if self.title(entry, title_tag, data.get("title"), where, title_plain) is None:
             etree.SubElement(entry, title_tag)
             self.notes.append(f"{where}: no title; <{title_tag}> is empty")
-        organization = self.add(
-            entry, organization_tag, data.get("organization"), where, inline=True
-        )
+        if (kind, organization_tag) in PLAIN_ENTRY_TAGS:
+            organization = self.title(
+                entry, organization_tag, data.get("organization"), where, plain=True
+            )
+        else:
+            organization = self.add(
+                entry, organization_tag, data.get("organization"), where, inline=True
+            )
         if organization is None and kind not in OPTIONAL_ORGANIZATION:
             etree.SubElement(entry, organization_tag)
             self.notes.append(

@@ -168,7 +168,7 @@ def test_inline_only_where_allowed() -> None:
     document.parse(
         resume(
             experience(
-                "<position><b>Lead</b></position><company><a href='x'>Acme</a>"
+                "<position>Lead</position><company><a href='x'><b>Acme</b></a>"
                 "</company><start>2020</start>"
                 "<bullet><a href='x'><i>a</i></a> <b><code>c</code></b></bullet>"
             ),
@@ -176,6 +176,18 @@ def test_inline_only_where_allowed() -> None:
         )
     )
     invalid(resume(experience(JOB.replace("<start>2020", "<start><b>2020</b>"))))
+    # The small-caps fields are plain text, whatever the tag.
+    for tag in ("b", "i", "code"):
+        with pytest.raises(document.DocumentError, match="<position> holds plain"):
+            document.parse(
+                resume(
+                    experience(
+                        f"<position>Lead <{tag}>x</{tag}></position><company>A"
+                        "</company><start>2020</start>"
+                    ),
+                    "experience",
+                )
+            )
     invalid(
         resume(
             header=HEADER.replace(
@@ -267,3 +279,31 @@ def test_parse_fragment() -> None:
     for bad in ("", "loose text", "<a/>tail", "<!-- c --><a/>", "<a>", "</x><x>"):
         with pytest.raises(DocumentError):
             document.parse_fragment(bad)
+
+
+@pytest.mark.parametrize(
+    ("section", "record", "tag"),
+    [
+        (
+            "volunteering",
+            "<position>P <i>x</i></position><organization>O</organization>"
+            "<start>2020</start>",
+            "position",
+        ),
+        (
+            "projects",
+            "<name>N</name><organization>O <code>x</code></organization>",
+            "organization",
+        ),
+        (
+            "education",
+            "<degree>B <b>x</b></degree><institution>U</institution>",
+            "degree",
+        ),
+        ("entries", "<title>T <i>x</i></title>", "title"),
+    ],
+)
+def test_small_caps_fields_take_no_formatting(section, record, tag) -> None:
+    body = f'<{section} id="{section}" title="T"><entry id="k7">{record}</entry>'
+    with pytest.raises(DocumentError, match=f"<{tag}> holds plain text"):
+        document.parse(resume(body + f"</{section}>", section))

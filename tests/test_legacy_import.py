@@ -380,8 +380,10 @@ def test_markdown_applies_only_where_the_old_pdf_applied_it() -> None:
 def test_markdown_everywhere_for_importers_that_produce_it() -> None:
     result = legacy_import.convert(marked_up(), "v", markdown_everywhere=True)
     assert result.problems == []
+    # The small-caps position takes no formatting, so its Markdown stays literal.
     position = result.root.find("experience/entry/position")
-    assert inner(position) == 'Engineer <i>contract</i> <a href="http://t">team</a>'
+    assert "<" not in inner(position) and "contract" in inner(position)
+    assert any("kept literally" in note for note in result.notes)
     assert inner(result.root.findall("skills/tools/item")[1]) == "<b>x</b>"
 
 
