@@ -66,6 +66,9 @@
 \RequirePackage{xstring}
 % Needed to use a toolbox of programming tools
 \RequirePackage{etoolbox}
+
+% Keeps a section title with the start of its content (see \cvsection)
+\RequirePackage{needspace}
 % Needed to change line spacing in specific environment
 \RequirePackage{setspace}
 % Needed to manage fonts
@@ -427,6 +430,9 @@
 
 % Others
 \newcommand{\acvSectionTopSkip}{3mm}
+% Room a section needs at the bottom of a page: title, rule and the first lines
+% of its first entry. With less, the section starts on the next page.
+\newcommand{\acvSectionNeedSpace}{35mm}
 \newcommand{\acvSectionContentTopSkip}{2.5mm}
 
 
@@ -655,6 +661,7 @@
 % Define a section for CV
 % Usage: \cvsection{<section-title>}
 \newcommand{\cvsection}[1]{%
+  \Needspace{\acvSectionNeedSpace}%
   \vspace{\acvSectionTopSkip}
   \sectionstyle{#1}
   \phantomsection
