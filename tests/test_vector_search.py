@@ -586,8 +586,17 @@ def test_near_duplicates_are_merged_into_one_result(monkeypatch) -> None:
     assert result["result_count"] == 2
     assert [first["rank"], second["rank"]] == [1, 2]
     assert first["text"] == "llama.cpp CUDA"
-    assert first["similar"] == 1
-    assert [loc["version"] for loc in first["locations"]] == ["a", "b"]
+    # Only versions holding exactly the shown text are locations; the reworded
+    # copy is listed apart, with its own place and score.
+    assert [loc["version"] for loc in first["locations"]] == ["a"]
+    assert first["similar"] == [
+        {
+            "version": "b",
+            "path": "p",
+            "score": 0.88,
+            "preview": "llama.cpp CUDA kernels",
+        }
+    ]
     assert second["text"] == "Other" and "similar" not in second
 
 
