@@ -107,10 +107,7 @@ def list_versions() -> list[str]:
 
 def pending_yaml() -> list[str]:
     """Legacy YAML versions that have not been migrated."""
-    names = _top_level(LEGACY_SUFFIX)
-    if not names and not _top_level(SUFFIX):
-        names = _nested(LEGACY_SUFFIX)
-    return sorted(set(names))
+    return sorted({*_top_level(LEGACY_SUFFIX), *_nested(LEGACY_SUFFIX)})
 
 
 def require_migrated() -> None:

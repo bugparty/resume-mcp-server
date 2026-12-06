@@ -17,10 +17,12 @@ import argparse
 import datetime
 
 import yaml
+from dotenv import load_dotenv
 from lxml import etree
 
 from resume_platform import legacy_import, vector_search
 from resume_platform.infrastructure.bootstrap import bootstrap
+from resume_platform.paths import PROJECT_ROOT
 from resume_platform.resume import repository
 
 
@@ -58,6 +60,14 @@ def _report(name: str, status: str, details: list[str]) -> None:
 def _migrate(name: str, data: bytes, apply: bool, date: str) -> bool:
     """Report on one version, converting it if asked. False if its YAML stays
     in the way of the server."""
+    try:
+        canonical = repository.validate_version_name(name)
+    except ValueError:
+        canonical = name  # _check reports why it is not valid
+    if canonical != name:
+        reason = f"{name!r} is not a canonical version name; rename it {canonical!r}"
+        _report(name, "blocked", [reason])
+        return False
     if name in repository.list_versions():
         note = f"{name}.xml already migrated; {name}.yaml was left where it is"
         _report(name, "skipped", [note, "compare them and move one away by hand"])
@@ -81,6 +91,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--only", metavar="NAME", help="migrate a single version")
     args = parser.parse_args(argv)
 
+    # The same configuration the server starts with.
+    load_dotenv(PROJECT_ROOT / ".env", override=False)
     settings = bootstrap()
     print(f"Resume storage: {redact(settings.resume_fs_url)}")
     legacy = repository.legacy_files()

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime
 import importlib.util
+import os
 from pathlib import Path
 
 import pytest
@@ -156,3 +157,43 @@ def test_nested_yaml_is_reported(migrate, legacy_storage, capsys) -> None:
 def test_storage_address_hides_credentials(migrate) -> None:
     assert migrate.redact("s3://key:sec/ret@bucket/prefix") == "s3://***@bucket/prefix"
     assert migrate.redact("/data/resumes") == "/data/resumes"
+
+
+def test_names_that_are_not_canonical_are_blocked(
+    migrate, legacy_storage, capsys
+) -> None:
+    # The name would be trimmed to "padded", so the XML and the archived YAML
+    # would no longer belong together.
+    content = (LEGACY / "resume.yaml").read_bytes()
+    legacy_storage.writebytes(" padded.yaml", content)
+
+    assert migrate.main(["--apply"]) == 1
+
+    assert "not a canonical version name" in capsys.readouterr().out
+    assert legacy_storage.readbytes(" padded.yaml") == content
+    assert not legacy_storage.exists("padded.xml")
+    assert not legacy_storage.exists("padded.yaml")
+
+
+def test_the_servers_env_file_is_read(migrate, tmp_path, monkeypatch) -> None:
+    (tmp_path / ".env").write_text("MIGRATE_ENV_PROBE=from-env-file\n")
+    monkeypatch.setattr(migrate, "PROJECT_ROOT", tmp_path)
+    monkeypatch.setenv("MIGRATE_ENV_PROBE", "unset")
+    monkeypatch.delenv("MIGRATE_ENV_PROBE")
+
+    migrate.main([])
+
+    assert os.environ.get("MIGRATE_ENV_PROBE") == "from-env-file"
+    monkeypatch.delenv("MIGRATE_ENV_PROBE")
+
+
+def test_exported_variables_win_over_the_env_file(
+    migrate, tmp_path, monkeypatch
+) -> None:
+    (tmp_path / ".env").write_text("MIGRATE_ENV_PROBE=from-env-file\n")
+    monkeypatch.setattr(migrate, "PROJECT_ROOT", tmp_path)
+    monkeypatch.setenv("MIGRATE_ENV_PROBE", "exported")
+
+    migrate.main([])
+
+    assert os.environ["MIGRATE_ENV_PROBE"] == "exported"

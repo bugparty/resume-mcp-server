@@ -63,10 +63,21 @@ def test_archived_yaml_does_not_count_as_pending(monkeypatch) -> None:
         (["resume.xml", "archive"], archived, []),
         (["resume.xml", "b.yaml", "a.yaml"], [], ["a.yaml", "b.yaml"]),
         ([], ["/nested/old.yaml", *archived], ["old.yaml"]),
+        (["resume.xml"], ["/nested/old.yaml", *archived], ["old.yaml"]),
+        (["resume.xml", "a.yaml"], ["/a.yaml", "/x/b.yaml"], ["a.yaml", "b.yaml"]),
     ]:
         fs = _FakeFS(top_level=top, recursive=walked)
         monkeypatch.setattr(repository, "get_resume_fs", lambda fs=fs: fs)
         assert repository.pending_yaml() == pending, top
+
+
+def test_nested_yaml_blocks_startup_beside_xml() -> None:
+    get_resume_fs().makedirs("old", recreate=True)
+    get_resume_fs().writetext("old/x.yaml", "metadata: {}\n")
+    assert repository.list_versions(), "there are XML versions at the top level"
+    assert repository.pending_yaml() == ["x.yaml"]
+    with pytest.raises(RuntimeError, match="x.yaml"):
+        repository.require_migrated()
 
 
 def test_yaml_versions_block_startup() -> None:
