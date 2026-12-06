@@ -18,6 +18,7 @@ def _run(body: str, logs_dir: Path) -> str:
         "import os, sys\n"
         f"sys.path.insert(0, {str(SRC)!r})\n"
         f"os.environ['LOGS_DIR'] = {str(logs_dir)!r}\n"
+        f"os.environ['RESUME_DATA_DIR'] = {str(logs_dir.parent / 'resumes')!r}\n"
         "import resume_platform.interfaces.mcp.server as server\n"
         "from resume_platform.infrastructure import filesystem as fs\n"
         f"{body}\n"

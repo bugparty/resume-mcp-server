@@ -11,11 +11,17 @@ from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 TEMPLATES_DIR = PROJECT_ROOT / "templates"
-LATEX_TEMPLATE_DIR = TEMPLATES_DIR / "latex"
-RESUME_TEMPLATE_PATH = TEMPLATES_DIR / "resume_template.yaml"
+RESUME_TEMPLATE_PATH = TEMPLATES_DIR / "resume_template.xml"
 SCHEMAS_DIR = PROJECT_ROOT / "schemas"
-RESUME_SCHEMA_PATH = SCHEMAS_DIR / "resume_schema.json"
+RESUME_XSD_PATH = SCHEMAS_DIR / "resume.xsd"
+EXAMPLE_RESUME_PATH = SCHEMAS_DIR / "example_resume.xml"
 
-# Files copied next to the generated .tex for compilation / Overleaf export.
-LATEX_ASSET_FILES = ("awesome-cv.cls", "profile.png")
+# Copied from a template's directory next to the generated .tex, for
+# compilation and Overleaf export.
+LATEX_ASSET_FILES = ("awesome-cv.cls",)
 LATEX_ASSET_DIRS = ("fonts",)
+
+
+def template_dir(name: str) -> Path:
+    """The directory of one template package."""
+    return TEMPLATES_DIR / name

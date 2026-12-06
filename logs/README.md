@@ -11,31 +11,6 @@ Server and tool-call log (one line per call, with timing).
 One JSON object per failed tool call (arguments, error, traceback). In HTTP
 mode it is queryable at `GET /error-logs?tool_name=&failure_kind=&limit=&offset=`.
 
-### markdown_parsing.log
-Detailed logs of all Markdown parsing operations, including:
-- Input Markdown content
-- Data structures before and after parsing
-- Detailed comparison of field changes
-- Error and exception information
-
-## Viewing Logs
-
-Use the provided utility script to view logs:
-
-```bash
-# Show statistics
-python ../scripts/view_parsing_logs.py stats
-
-# Show recent logs
-python ../scripts/view_parsing_logs.py recent 50
-
-# Filter by function name
-python ../scripts/view_parsing_logs.py filter parse_summary_markdown
-
-# Clear logs (use with caution)
-python ../scripts/view_parsing_logs.py clear
-```
-
 ## Maintenance Tips
 
 - Check log file size regularly

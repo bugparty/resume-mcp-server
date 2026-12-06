@@ -1,0 +1,69 @@
+{
+  "layouts": {
+    "summary": "bullets",
+    "experience": "entries",
+    "volunteering": "entries",
+    "projects": "entries",
+    "education": "entries",
+    "skills": "skills",
+    "certifications": "honors",
+    "awards": "honors",
+    "publications": "publications",
+    "languages": "languages",
+    "interests": "interests",
+    "list": "bullets",
+    "entries": "entries"
+  },
+  "printed": {
+    "summary": ["bullet"],
+    "experience": ["position", "company", "location", "start", "end", "stack", "bullet"],
+    "volunteering": ["position", "organization", "location", "start", "end", "stack", "bullet"],
+    "projects": ["name", "organization", "location", "start", "end", "stack", "bullet"],
+    "education": ["degree", "area", "institution", "location", "score", "start", "end", "course", "bullet"],
+    "skills": ["item"],
+    "certifications": ["name", "issuer", "date"],
+    "awards": ["title", "awarder", "date", "location"],
+    "publications": ["name", "author", "publisher", "date", "url"],
+    "languages": ["name", "fluency"],
+    "interests": ["item"],
+    "list": ["bullet"],
+    "entries": ["title", "organization", "location", "start", "end", "bullet"]
+  },
+  "header_fields": [
+    "first_name", "last_name", "label", "email", "phone", "url", "location", "quote",
+    "profile/github", "profile/linkedin"
+  ],
+  "options": {"show_stack": "true"},
+  "headings": {
+    "en": {
+      "programming_languages": "Programming Languages",
+      "frameworks": "Frameworks & Libraries",
+      "cloud": "Cloud & DevOps",
+      "databases": "Databases",
+      "tools": "Tools",
+      "present": "Present",
+      "stack": "Stack",
+      "courses": "Coursework",
+      "native": "Native",
+      "fluent": "Fluent",
+      "professional": "Professional",
+      "conversational": "Conversational",
+      "basic": "Basic"
+    },
+    "zh": {
+      "programming_languages": "编程语言",
+      "frameworks": "框架与库",
+      "cloud": "云与运维",
+      "databases": "数据库",
+      "tools": "工具",
+      "present": "至今",
+      "stack": "技术栈",
+      "courses": "课程",
+      "native": "母语",
+      "fluent": "流利",
+      "professional": "工作熟练",
+      "conversational": "日常会话",
+      "basic": "基础"
+    }
+  }
+}

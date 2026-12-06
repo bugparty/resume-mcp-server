@@ -1,0 +1,18 @@
+\cvsection{((( title )))}
+\begin{cventries}
+((* for entry in entries *))
+  \cventry
+    {((( entry.position )))}
+    {((( entry.title )))}
+    {((( entry.location )))}
+    {((( entry.dates )))}
+    {((* if entry["items"] *))
+
+      \begin{cvitems}
+((* for item in entry["items"] *))
+        \item {((( item )))}
+((* endfor *))
+      \end{cvitems}
+    ((* endif *))}
+((* endfor *))
+\end{cventries}

@@ -35,6 +35,7 @@ from resume_platform.infrastructure.filesystem import (
     get_resume_fs,
 )
 from resume_platform.paths import PROJECT_ROOT
+from resume_platform.resume import editing, repository
 from resume_platform.vector_search import mark_index_stale
 
 from . import telemetry
@@ -44,18 +45,20 @@ from .tools import TOOLS, ToolSpec
 
 logger = logging.getLogger(__name__)
 
-TEXT_SUFFIXES = {".yaml", ".yml", ".json", ".md", ".txt", ".tex"}
+TEXT_SUFFIXES = {".xml", ".yaml", ".yml", ".json", ".md", ".txt", ".tex"}
 
 
 def start_runtime() -> None:
     """Load ``.env``, configure logging and bootstrap settings + storage.
 
     Idempotent. Filesystem-init failures propagate: refusing to start beats
-    silently serving from throwaway storage.
+    silently serving from throwaway storage. So do unmigrated YAML versions,
+    which this server cannot read.
     """
     load_dotenv(PROJECT_ROOT / ".env", override=False)
     telemetry.configure_logging()
     bootstrap()
+    repository.require_migrated()
 
 
 def _with_index_invalidation(spec: ToolSpec) -> Callable[..., Any]:
@@ -87,7 +90,8 @@ def build_server() -> FastMCP:
     @server.resource("data://{path*}")
     def read_data_file(path: str) -> str | bytes:
         """Read a stored file: ``resumes/<name>``, ``resumes/output/<name>``
-        (rendered PDFs, Overleaf zips) or ``jd/<name>``."""
+        (rendered PDFs, Overleaf zips) or ``jd/<name>``. Resume XML comes
+        without its job description; ``read_resume`` can include it."""
         if path.startswith("resumes/output/"):
             fs_obj, inner = get_output_fs(), path.removeprefix("resumes/output/")
         elif path.startswith("resumes/"):
@@ -101,6 +105,11 @@ def build_server() -> FastMCP:
         if not fs_obj.isfile(inner):
             raise FileNotFoundError(f"File not found: {path}")
         mime_type, _ = mimetypes.guess_type(inner)
+        stored_resume = path.startswith("resumes/") and not path.startswith(
+            "resumes/output/"
+        )
+        if stored_resume and inner.endswith(repository.SUFFIX):
+            return editing.redacted(fs_obj.readbytes(inner))
         suffix = os.path.splitext(inner)[1].lower()
         if suffix in TEXT_SUFFIXES or (mime_type or "").startswith("text/"):
             return fs_obj.readtext(inner, encoding="utf-8")

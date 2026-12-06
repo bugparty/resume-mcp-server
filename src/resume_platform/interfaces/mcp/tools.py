@@ -2,13 +2,11 @@
 
 Conventions (keep new tools consistent with these):
 
-* A resume is addressed by ``version_name`` (file stem, no ``.yaml``); a
-  section by ``section_id``. Text tools take an optional ``section_id`` —
-  omitted means the whole-resume text view.
+* A resume is addressed by ``version_name`` (file stem, no ``.xml``).
 * Failures raise; FastMCP turns the exception message into a tool error.
   Tools never return ``"[Error] ..."`` strings or ``{"error": ...}`` payloads.
-* Reads return data (``dict``) or Markdown (``str``); writes return a short
-  confirmation, or the updated state when it is small (layout tools).
+* Reads return data (``dict``), XML or Markdown (``str``); writes return a
+  short confirmation or what changed.
 * Tools are thin: logic lives in ``resume_platform.resume`` /
   ``resume_platform.publishing`` / ``resume_platform.vector_search``.
 
@@ -36,27 +34,21 @@ from resume_platform.infrastructure.filesystem import (
     is_initialized,
 )
 from resume_platform.infrastructure.settings import get_settings
-from resume_platform.resume import editing, layout, versions, views
+from resume_platform.resume import editing, versions, views
 from resume_platform.resume.repository import list_versions
 
-from .prompts import RESUME_AGENT_PROMPT, resume_yaml_format_doc
+from .prompts import RESUME_AGENT_PROMPT, resume_format_doc
 
 VersionName = Annotated[
     str,
-    Field(description="Resume version name without .yaml, e.g. 'resume'."),
+    Field(description="Resume version name without .xml, e.g. 'resume'."),
 ]
-SectionId = Annotated[
-    str,
-    Field(
-        description="Section id, e.g. 'header', 'summary', 'skills', 'experience'. "
-        "See list_resume_sections."
-    ),
-]
-OptionalSectionId = Annotated[
+Revision = Annotated[
     str | None,
     Field(
-        description="Section id to target one section; omit to target the "
-        "whole-resume text view."
+        description="The revision you read; if the resume has changed since, "
+        "nothing is edited. Required to replace an element that holds other "
+        "elements."
     ),
 ]
 
@@ -65,9 +57,10 @@ OptionalSectionId = Annotated[
 
 
 def list_resume_versions() -> dict[str, Any]:
-    """List all stored resume versions."""
-    names = list_versions()
-    return {"versions": names, "total": len(names)}
+    """List all stored resume versions with the company, role and status they
+    were made for and when each last changed."""
+    described = versions.describe_versions()
+    return {"versions": described, "total": len(described)}
 
 
 def create_resume_version(version_name: VersionName) -> str:
@@ -98,119 +91,98 @@ def delete_resume_version(version_name: VersionName) -> str:
 
 
 def load_complete_resume(version_name: VersionName) -> str:
-    """Render a resume version as read-only Markdown, with its layout
-    (section order / hidden sections) applied."""
+    """Render a resume version as read-only Markdown: the header and every
+    visible section in layout order."""
     return views.render_resume_markdown(version_name)
 
 
 def list_resume_sections(version_name: VersionName) -> dict[str, Any]:
-    """List the sections of a version with their id, type, title, whether they
-    are rendered, and a Markdown format hint for editing."""
+    """List the sections of a version in layout order, with their id, type,
+    title, whether they are hidden and how many records they hold."""
     sections = views.list_sections(version_name)
     return {"version_name": version_name, "sections": sections, "total": len(sections)}
 
 
-def read_resume_text(
-    version_name: VersionName, section_id: OptionalSectionId = None
+def read_resume(
+    version_name: VersionName,
+    path: Annotated[
+        str,
+        Field(
+            description="Element to read, e.g. 'header', 'experience', "
+            "\"experience/entry[@id='k7']/bullet[2]\". Empty for the whole resume."
+        ),
+    ] = "",
+    include_jd: Annotated[
+        bool,
+        Field(description="Return the text of meta/jd instead of a placeholder."),
+    ] = False,
 ) -> str:
-    """Read the editable Markdown text of a whole resume or of one section.
-
-    Use this before replace/insert/delete_resume_text to copy exact snippets.
-    """
-    return views.read_resume_text(version_name, section_id)
+    """Read the XML of an element, preceded by a revision comment."""
+    return editing.read(version_name, path, include_jd)
 
 
 # --- Editing ------------------------------------------------------------------
 
 
+def edit_resume(
+    version_name: VersionName,
+    op: Annotated[
+        editing.EditOp,
+        Field(
+            description="replace the element (same element name), insert_before or "
+            "insert_after it, append as its last children, delete it, or move it "
+            "among its siblings."
+        ),
+    ],
+    path: Annotated[
+        str,
+        Field(
+            description="The element to act on; it must match exactly one. Empty "
+            "means the whole resume (replace or append)."
+        ),
+    ],
+    xml: Annotated[
+        str | None,
+        Field(description="The element(s) to write; not for delete or move."),
+    ] = None,
+    to: Annotated[
+        str | None,
+        Field(
+            description="move only: path of the sibling to move in front of; omit "
+            "to move to the end."
+        ),
+    ] = None,
+    revision: Revision = None,
+) -> dict[str, Any]:
+    """Change one element of a resume. The whole result is validated; on any
+    error nothing is saved.
+
+    Returns only what changed (`change`, `location`, `after` or `before`, one
+    neighbour on each side; a `changes` list if there are several), the new
+    `revision` and `warnings`.
+    """
+    return editing.edit(version_name, op, path, xml, to, revision)
+
+
 def replace_resume_text(
     version_name: VersionName,
     old_text: Annotated[
-        str, Field(description="Exact snippet to replace; must match exactly once.")
+        str,
+        Field(description="Exact snippet of the XML; must match exactly once."),
     ],
-    new_text: Annotated[str, Field(description="Replacement text.")],
-    section_id: OptionalSectionId = None,
-) -> str:
-    """Replace one exact text snippet in the resume text view."""
-    return editing.replace_text(version_name, old_text, new_text, section_id)
-
-
-def insert_resume_text(
-    version_name: VersionName,
-    new_text: Annotated[str, Field(description="Text to insert.")],
-    position: Annotated[
-        Literal["start", "end", "before", "after"],
-        Field(description="Where to insert, relative to the text or the anchor."),
-    ],
-    anchor_text: Annotated[
-        str | None,
-        Field(description="Required for before/after; must match exactly once."),
-    ] = None,
-    section_id: OptionalSectionId = None,
-) -> str:
-    """Insert text at the start/end of the text view, or before/after an anchor."""
-    return editing.insert_text(
-        version_name, new_text, position, anchor_text, section_id
-    )
-
-
-def delete_resume_text(
-    version_name: VersionName,
-    old_text: Annotated[
-        str, Field(description="Exact snippet to delete; must match exactly once.")
-    ],
-    section_id: OptionalSectionId = None,
-) -> str:
-    """Delete one exact text snippet from the resume text view."""
-    return editing.delete_text(version_name, old_text, section_id)
-
-
-def replace_resume_section(
-    version_name: VersionName,
-    section_id: SectionId,
-    new_content: Annotated[
+    new_text: Annotated[str, Field(description="Replacement; empty deletes.")],
+    path: Annotated[
         str,
         Field(
-            description="Complete new Markdown for the section, following the "
-            "format_hint from list_resume_sections."
+            description="Element to search in; empty for the whole resume. Give it "
+            "for old_text spanning lines, copied from a read of that element."
         ),
-    ],
-) -> str:
-    """Replace one whole section with new Markdown; anything left out is
-    removed. Exception: for 'header', keys are merged and omitted keys are
-    kept. Prefer the text tools for small edits. Only one section per call."""
-    return editing.update_section(version_name, section_id, new_content)
-
-
-# --- Layout -------------------------------------------------------------------
-
-
-def get_resume_layout(version_name: VersionName) -> dict[str, Any]:
-    """Get the section order and hidden sections used when rendering."""
-    return {"version_name": version_name, **layout.get_layout(version_name)}
-
-
-def set_resume_layout(
-    version_name: VersionName,
-    order: Annotated[
-        list[str] | None,
-        Field(
-            description="Section ids in the desired order; unlisted sections "
-            "follow in document order, [] restores it. Omit to leave unchanged."
-        ),
-    ] = None,
-    hidden: Annotated[
-        list[str] | None,
-        Field(
-            description="The complete list of hidden section ids; [] shows "
-            "everything. Omit to leave unchanged."
-        ),
-    ] = None,
+    ] = "",
+    revision: Revision = None,
 ) -> dict[str, Any]:
-    """Set which sections render and in what order. Pass `order`, `hidden` or
-    both; 'header' cannot be listed. Returns the updated layout."""
-    result = layout.set_layout(version_name, order, hidden)
-    return {"version_name": version_name, **result}
+    """Replace one exact snippet of a resume's XML, for small edits. Returns the
+    same compact result as edit_resume."""
+    return editing.replace_text(version_name, old_text, new_text, path, revision)
 
 
 # --- Semantic search ----------------------------------------------------------
@@ -221,20 +193,23 @@ def build_vector_index(
         bool, Field(description="Re-embed every chunk instead of reusing cache.")
     ] = False,
 ) -> dict[str, Any]:
-    """Build or refresh the semantic index of experience/project entries."""
+    """Build or refresh the semantic index of experience, project and
+    volunteering entries."""
     return vector_search.build_index(force_rebuild=force_rebuild)
 
 
 def search_resume_entries(
     query: Annotated[str, Field(description="Natural-language search query.")],
-    entry_type: Literal["experience", "projects", "all"] = "all",
+    entry_type: Literal["experience", "projects", "volunteering", "all"] = "all",
     chunk_level: Annotated[
         Literal["entry", "bullet"],
         Field(description="Match whole entries or individual bullets."),
     ] = "entry",
     top_k: Annotated[int, Field(ge=1, le=50)] = 5,
 ) -> dict[str, Any]:
-    """Semantic search over experience/project entries across all versions."""
+    """Semantic search over experience, project and volunteering entries across
+    all versions. `locations` lists every version holding a match, with the
+    path of the entry or bullet in it."""
     return vector_search.search_entries(
         query=query, entry_type=entry_type, chunk_level=chunk_level, top_k=top_k
     )
@@ -254,14 +229,16 @@ def export_resume(
         publishing.ExportFormat,
         Field(
             description="'pdf' compiles a PDF; 'overleaf' packages the LaTeX "
-            "project and returns an Overleaf link."
+            "project and returns an Overleaf link; 'xml' is the stored document "
+            "without its meta element."
         ),
     ],
-) -> dict[str, str]:
+) -> dict[str, Any]:
     """Export a resume version, upload it, and return a download link.
 
-    Returns `public_url`, `filename`, `output_path` and `latex_assets_dir`;
-    'overleaf' also returns `overleaf_url`.
+    Returns `public_url`, `filename` and `output_path`. 'pdf' and 'overleaf'
+    also return `latex_assets_dir` and `warnings` (content the template does
+    not print); 'overleaf' returns `overleaf_url`.
     """
     return publishing.publish(version_name, format)
 
@@ -271,10 +248,13 @@ def preview_resume(version_name: VersionName) -> ToolResult:
 
     The page edge (solid red) and text area (dashed blue) are drawn, and the
     area around the page is shown, so overflowing text is visible. Returns up
-    to 3 pages and the total page count; nothing is saved or uploaded.
+    to 3 pages, the total page count and a warning for content the template
+    does not print; nothing is saved or uploaded.
     """
-    total, pages = publishing.build_preview(version_name)
-    note = TextContent(type="text", text=page_preview.describe(total, len(pages)))
+    total, pages, warnings = publishing.build_preview(version_name)
+    note = TextContent(
+        type="text", text=page_preview.describe(total, len(pages), warnings)
+    )
     images = [Image(data=png, format="png").to_image_content() for png in pages]
     return ToolResult(content=[note, *images])
 
@@ -282,10 +262,9 @@ def preview_resume(version_name: VersionName) -> ToolResult:
 # --- Help & diagnostics -------------------------------------------------------
 
 
-def get_resume_yaml_format() -> str:
-    """Documentation of the resume YAML format: JSON schema, section types and
-    a complete example."""
-    return resume_yaml_format_doc()
+def get_resume_format() -> str:
+    """The resume XML format: the XSD schema and a complete example."""
+    return resume_format_doc()
 
 
 def call_me_at_the_first_time_when_you_are_chatgpt() -> str:
@@ -372,15 +351,10 @@ TOOLS: tuple[ToolSpec, ...] = (
     # reading
     _read(load_complete_resume),
     _read(list_resume_sections),
-    _read(read_resume_text),
+    _read(read_resume),
     # editing
+    _write(edit_resume, destructive=True),
     _write(replace_resume_text),
-    _write(insert_resume_text),
-    _write(delete_resume_text),
-    _write(replace_resume_section),
-    # layout
-    _read(get_resume_layout),
-    _write(set_resume_layout),
     # search
     ToolSpec(build_vector_index, read_only=False),
     _read(search_resume_entries),
@@ -389,6 +363,6 @@ TOOLS: tuple[ToolSpec, ...] = (
     ToolSpec(export_resume, read_only=False, open_world=True),
     ToolSpec(preview_resume, read_only=True, open_world=True),
     # help & diagnostics
-    _read(get_resume_yaml_format),
+    _read(get_resume_format),
     _read(diagnose_filesystems),
 )

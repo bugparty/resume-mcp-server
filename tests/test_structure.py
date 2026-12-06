@@ -62,22 +62,32 @@ FORBIDDEN_IMPORTS = {
         "resume_platform.interfaces",
         "resume_platform.publishing",
         "resume_platform.vector_search",
-        "resume_platform.resume_renderer",
+        "resume_platform.latex_renderer",
     ],
     "resume_platform.resume": [
         "resume_platform.interfaces",
         "resume_platform.publishing",
         "resume_platform.vector_search",
-        "resume_platform.resume_renderer",
+        "resume_platform.latex_renderer",
+        "resume_platform.latex_compile",
     ],
-    "resume_platform.resume_input_parser": ["resume_platform.interfaces"],
-    "resume_platform.resume_renderer": [
+    "resume_platform.latex_compile": [
         "resume_platform.interfaces",
         "resume_platform.publishing",
     ],
     "resume_platform.publishing": ["resume_platform.interfaces"],
     "resume_platform.page_preview": ["resume_platform."],
     "resume_platform.vector_search": ["resume_platform.interfaces"],
+    "resume_platform.template_manifest": [
+        "resume_platform.interfaces",
+        "resume_platform.resume",
+        "resume_platform.publishing",
+    ],
+    "resume_platform.legacy_import": ["resume_platform.interfaces"],
+    "resume_platform.latex_renderer": [
+        "resume_platform.interfaces",
+        "resume_platform.publishing",
+    ],
     "resume_platform.paths": ["resume_platform."],
 }
 
@@ -97,7 +107,7 @@ def test_dependencies_point_inward() -> None:
 # --- Principle 2: resume persistence only through the repository -------------
 
 RESUME_FS_ALLOWED = {
-    "src/resume_platform/resume/repository.py": "owns the <version>.yaml layout",
+    "src/resume_platform/resume/repository.py": "owns the <version>.xml layout",
     "src/resume_platform/infrastructure/filesystem.py": "defines it",
     "src/resume_platform/infrastructure/bootstrap.py": "initialises storage",
     "src/resume_platform/interfaces/mcp/server.py": "data:// raw file resource",
@@ -227,6 +237,8 @@ HISTORICAL_DOCS = {
     "docs/mcp_tools_refactor_plan.md",
     "docs/resume_version_management.md",
 }
+# Designs and plans name files that do not exist yet or are about to go.
+PLANNING_DOCS = "docs/superpowers/"
 # Names in docs that refer to things outside this repo.
 EXTERNAL_REFS = {"claude_desktop_config.json", "main.tex", "resume.tex", "src/main.tex"}
 FILE_REF = re.compile(
@@ -244,7 +256,7 @@ def test_docs_reference_existing_files() -> None:
     tracked_names = {path.name for path in _tracked("*")}
     missing = []
     for doc in [*_tracked("*.md"), ROOT / ".cursorrules"]:
-        if _rel(doc) in HISTORICAL_DOCS:
+        if _rel(doc) in HISTORICAL_DOCS or _rel(doc).startswith(PLANNING_DOCS):
             continue
         text = doc.read_text(encoding="utf-8")
         refs = set(FILE_REF.findall(text)) | set(LINK_REF.findall(text))
@@ -286,8 +298,10 @@ def test_no_unreferenced_files() -> None:
     tracked = [_rel(p) for p in _tracked("*") if p.is_file()]
     texts = {}
     for path in tracked:
-        if path in HISTORICAL_DOCS or path == "uv.lock":
-            continue  # history and lockfiles don't count as a reason to keep
+        if path in HISTORICAL_DOCS or path.startswith(PLANNING_DOCS):
+            continue  # history and plans don't count as a reason to keep
+        if path == "uv.lock":
+            continue
         try:
             texts[path] = (ROOT / path).read_text(encoding="utf-8")
         except UnicodeDecodeError:

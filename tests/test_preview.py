@@ -13,8 +13,9 @@ from fastmcp import Client
 from PIL import Image
 
 from resume_platform import page_preview, publishing
-from resume_platform.infrastructure.filesystem import get_output_fs
+from resume_platform.infrastructure.filesystem import get_output_fs, get_resume_fs
 from resume_platform.interfaces.mcp import server
+from resume_platform.paths import EXAMPLE_RESUME_PATH
 
 A4 = (595.0, 842.0)
 CM = 72 / 2.54
@@ -137,7 +138,22 @@ def test_preview_tool_returns_images_and_saves_nothing(fake_compile) -> None:
     summary, *images = result.content
 
     assert "2 page" in summary.text
+    assert "does not print" not in summary.text
     assert [block.type for block in images] == ["image", "image"]
     assert images[0].mimeType == "image/png"
     assert decode(base64.b64decode(images[0].data)).width > 600
     assert get_output_fs().listdir(".") == []
+
+
+def test_preview_names_what_the_template_leaves_out(fake_compile) -> None:
+    get_resume_fs().writebytes("example.xml", EXAMPLE_RESUME_PATH.read_bytes())
+    total, pages, warnings = publishing.build_preview("example")
+    assert (total, len(pages)) == (2, 2)
+    assert "awesome-cv does not print header/image" in warnings
+
+    async def go():
+        async with Client(server.mcp) as client:
+            return await client.call_tool("preview_resume", {"version_name": "example"})
+
+    note = asyncio.run(go()).content[0].text
+    assert "awesome-cv does not print header/image" in note

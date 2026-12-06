@@ -16,7 +16,7 @@ here.
 
 ## 1. Dependencies point inward
 
-`interfaces/` → `publishing` / `vector_search` → `resume_renderer` →
+`interfaces/` → `publishing` / `vector_search` → `latex_renderer` →
 `resume/` → `infrastructure/` → `paths`. Nothing in `resume/` knows about MCP;
 nothing in `infrastructure/` knows what a resume is.
 
@@ -24,9 +24,9 @@ nothing in `infrastructure/` knows what a resume is.
 
 ## 2. Resume persistence goes through the repository
 
-Only `resume/repository.py` knows the `<version_name>.yaml` layout or calls
-`get_resume_fs()` for resumes; everyone else uses `load_resume` /
-`save_resume`. Version names are validated there. The few raw-storage users
+Only `resume/repository.py` knows the `<version_name>.xml` layout or calls
+`get_resume_fs()` for resumes; everyone else uses `load_document` /
+`load_model` / `save_document`. Version names are validated there. The few raw-storage users
 (the `data://` resource, `diagnose_filesystems`) are allow-listed with a
 reason.
 
@@ -43,8 +43,7 @@ clients receive it as a tool error.
 ## 4. MCP tools are thin and consistent
 
 Tool functions forward to the domain layer. Resumes are addressed by
-`version_name`, sections by an optional `section_id`; every parameter has a
-`Field(description=...)`. The tool surface is pinned by a contract test and
+`version_name`; every parameter has a `Field(description=...)`. The tool surface is pinned by a contract test and
 the reference docs are generated from it.
 
 *CI:* `test_mcp_tools_are_thin`, `tests/test_mcp_server.py`,

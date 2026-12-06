@@ -12,8 +12,9 @@ import boto3
 import pytest
 import requests
 
-from resume_platform import publishing, resume_renderer
+from resume_platform import latex_compile, latex_renderer, publishing
 from resume_platform.infrastructure.filesystem import get_output_fs
+from resume_platform.resume import document, repository
 
 FAKE_PDF = b"%PDF-1.4\n% fake\n"
 
@@ -77,6 +78,7 @@ def test_publish_pdf(s3, frozen_time, compile_calls) -> None:
         "filename": filename,
         "output_path": f"data://resumes/output/{filename}",
         "latex_assets_dir": f"data://resumes/output/resume_{frozen_time}_latex",
+        "warnings": [],
     }
     assert s3.objects[("bucket", f"resumes/{filename}")] == FAKE_PDF
 
@@ -103,6 +105,7 @@ def test_publish_overleaf(s3, frozen_time) -> None:
         "filename": filename,
         "output_path": f"data://resumes/output/{filename}",
         "latex_assets_dir": f"data://resumes/output/resume_{frozen_time}_latex",
+        "warnings": [],
     }
     zip_bytes = s3.objects[("bucket", f"resumes/{filename}")]
     assert zip_bytes == get_output_fs().readbytes(filename)
@@ -111,9 +114,52 @@ def test_publish_overleaf(s3, frozen_time) -> None:
         names = archive.namelist()
         assert "awesome-cv.cls" in names
         assert any(name.startswith("fonts/") for name in names)
-        assert archive.read("main.tex").decode() == resume_renderer.render_resume(
-            "resume"
-        )
+        rendered = latex_renderer.render(repository.load_model("resume")).latex
+        assert archive.read("main.tex").decode() == rendered
+
+
+def add_unprinted_content() -> None:
+    root = repository.load_document("resume")
+    entry = root.find("experience/entry")
+    url = document.parse_fragment("<url>https://x.test</url>")[0]
+    entry.find("start").addprevious(url)
+    meta = document.parse_fragment(
+        "<meta><company>Secret Corp</company><jd>Secret JD</jd></meta>"
+    )[0]
+    root.insert(0, meta)
+    repository.save_document("resume", root)
+
+
+def test_exports_report_what_the_template_does_not_print(
+    s3, frozen_time, compile_calls
+) -> None:
+    add_unprinted_content()
+    expected = ["awesome-cv does not print experience/url"]
+    assert publishing.publish("resume", "pdf")["warnings"] == expected
+    assert publishing.publish("resume", "overleaf")["warnings"] == expected
+
+
+def test_export_xml_omits_meta(s3, frozen_time) -> None:
+    add_unprinted_content()
+    result = publishing.publish("resume", "xml")
+
+    filename = f"resume_{frozen_time}.xml"
+    assert result == {
+        "public_url": f"https://cdn.example.com/base/resumes/{filename}",
+        "filename": filename,
+        "output_path": f"data://resumes/output/{filename}",
+    }
+    uploaded = s3.objects[("bucket", f"resumes/{filename}")]
+    assert uploaded == get_output_fs().readbytes(filename)
+    assert b"Secret" not in uploaded
+    root = document.parse(uploaded)
+    assert root.find("meta") is None
+    assert root.findtext("experience/entry/url") == "https://x.test"
+
+
+def test_publish_unknown_format() -> None:
+    with pytest.raises(ValueError, match="xml"):
+        publishing.publish("resume", "docx")
 
 
 def test_publish_unknown_version_fails_before_any_upload(s3) -> None:
@@ -137,7 +183,9 @@ class _Response:
 
 
 def test_compile_tex_remote_uploads_project_and_writes_pdf(tmp_path, monkeypatch):
-    tex = publishing.stage_latex_project(r"\documentclass{article}", tmp_path)
+    tex = publishing.stage_latex_project(
+        r"\documentclass{article}", tmp_path, "awesome-cv"
+    )
     captured = {}
 
     def fake_post(url, files, data, timeout):
@@ -145,7 +193,7 @@ def test_compile_tex_remote_uploads_project_and_writes_pdf(tmp_path, monkeypatch
         return _Response(FAKE_PDF)
 
     monkeypatch.setattr(requests, "post", fake_post)
-    pdf = resume_renderer.compile_tex_remote(tex, api_base_url="https://latex.test/")
+    pdf = latex_compile.compile_tex_remote(tex, api_base_url="https://latex.test/")
 
     assert pdf.read_bytes() == FAKE_PDF
     assert captured["url"] == "https://latex.test/v1/compile"
@@ -154,7 +202,7 @@ def test_compile_tex_remote_uploads_project_and_writes_pdf(tmp_path, monkeypatch
 
 
 def test_compile_tex_remote_wraps_http_errors(tmp_path, monkeypatch):
-    tex = publishing.stage_latex_project("x", tmp_path)
+    tex = publishing.stage_latex_project("x", tmp_path, "awesome-cv")
     monkeypatch.setattr(requests, "post", lambda *a, **k: _Response(b"bad tex", 422))
     with pytest.raises(RuntimeError, match="Remote compilation failed"):
-        resume_renderer.compile_tex_remote(tex, api_base_url="https://latex.test")
+        latex_compile.compile_tex_remote(tex, api_base_url="https://latex.test")

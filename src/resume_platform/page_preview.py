@@ -116,12 +116,13 @@ def render_pages(pdf: bytes, margins: Margins) -> tuple[int, list[bytes]]:
     return total, images
 
 
-def describe(total: int, shown: int) -> str:
+def describe(total: int, shown: int, warnings: list[str] | None = None) -> str:
     """What the reader of the images needs to know to interpret them."""
+    left_out = "".join(f"\nWarning: {warning}" for warning in warnings or [])
     return (
         f"The resume is {total} page(s); showing {shown}. Solid red frame: page "
         "edge; anything on the tinted area outside it is cut off in the PDF. "
         "Dashed blue frame: text area; body text crossing it has overflowed "
         "the margins (a footer below it is normal). Content more than "
-        f"{PADDING_CM:g} cm off the page is not shown."
+        f"{PADDING_CM:g} cm off the page is not shown.{left_out}"
     )

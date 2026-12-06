@@ -1,1 +1,1 @@
-Resume YAML folder
+Resume XML folder

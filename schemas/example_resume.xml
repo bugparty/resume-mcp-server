@@ -1,0 +1,192 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<resume lang="en">
+  <meta>
+    <created>2026-11-02T18:04:00Z</created>
+    <modified>2026-12-05T09:12:44Z</modified>
+    <company>Example Corp</company>
+    <role>Senior Software Engineer, Infra</role>
+    <job_url>https://careers.example.com/jobs/123</job_url>
+    <status>applied</status>
+    <applied_date>2026-12-01</applied_date>
+    <contact>
+      <name>Jane Roe</name>
+      <email>jane@example.com</email>
+      <phone>+1 555 0199</phone>
+      <url>https://example.com/jane</url>
+    </contact>
+    <notes>Referred by a former colleague.</notes>
+    <jd>Full job description text.</jd>
+  </meta>
+  <header>
+    <first_name>Test</first_name>
+    <last_name>User</last_name>
+    <label>Software Engineer</label>
+    <email>test@example.com</email>
+    <phone>+1 555 0100</phone>
+    <url>https://example.com</url>
+    <image>profile.png</image>
+    <location>
+      <address>1 Market St</address>
+      <postal_code>94105</postal_code>
+      <city>San Francisco</city>
+      <region>CA</region>
+      <country_code>US</country_code>
+    </location>
+    <profile network="github" username="testuser" url="https://github.com/testuser"/>
+    <profile network="linkedin" username="testuser" url="https://linkedin.com/in/testuser"/>
+    <quote>Make it work, then make it fast.</quote>
+  </header>
+  <layout template="awesome-cv">
+    <order>
+      <ref id="summary"/>
+      <ref id="experience"/>
+      <ref id="projects"/>
+      <ref id="education"/>
+      <ref id="skills"/>
+      <ref id="certifications"/>
+      <ref id="awards"/>
+      <ref id="publications"/>
+      <ref id="volunteering"/>
+      <ref id="languages"/>
+      <ref id="interests"/>
+      <ref id="highlights"/>
+      <ref id="talks"/>
+    </order>
+    <option name="show_stack" value="true"/>
+  </layout>
+  <summary id="summary" title="Summary">
+    <bullet>Infrastructure engineer who builds <b>fast, observable</b> services.</bullet>
+  </summary>
+  <experience id="experience" title="Work Experience">
+    <entry id="k7">
+      <position>Engineer — Infra</position>
+      <company><a href="https://acme.example.com">Acme (Labs)</a></company>
+      <location>Remote</location>
+      <url>https://acme.example.com</url>
+      <description>Developer tooling company.</description>
+      <start>2020-03</start>
+      <end>present</end>
+      <stack>
+        <item>Go</item>
+        <item>Kubernetes</item>
+      </stack>
+      <bullet>Cut p99 latency <b>40%</b> with <code>io_uring</code>.</bullet>
+      <bullet>Wrote the <i>on-call</i> guide, <a href="https://example.com/guide">now public</a>.</bullet>
+    </entry>
+  </experience>
+  <projects id="projects" title="Projects">
+    <entry id="p3">
+      <name>Resume Server</name>
+      <role>Author</role>
+      <organization>Personal</organization>
+      <location>Remote</location>
+      <url>https://example.com/resume-server</url>
+      <start>2025-01-15</start>
+      <end>2025-06</end>
+      <stack>
+        <item>Python</item>
+      </stack>
+      <bullet>Serves resumes over the Model Context Protocol.</bullet>
+    </entry>
+  </projects>
+  <education id="education" title="Education">
+    <entry id="m2">
+      <degree>M.S.</degree>
+      <area>Computer Engineering</area>
+      <institution>Example University</institution>
+      <location>Riverside, CA</location>
+      <score>GPA 3.9/4.0</score>
+      <start>2024-09</start>
+      <end>2025-12</end>
+      <course>Operating Systems</course>
+      <course>High Performance Computing</course>
+      <bullet>Teaching assistant.</bullet>
+    </entry>
+  </education>
+  <skills id="skills" title="Technical Skills">
+    <programming_languages>
+      <item>Python</item>
+      <item><b>C++</b></item>
+    </programming_languages>
+    <frameworks>
+      <item>FastAPI</item>
+    </frameworks>
+    <cloud label="DevOps &amp; Cloud">
+      <item>AWS</item>
+    </cloud>
+    <databases>
+      <item>PostgreSQL</item>
+    </databases>
+    <tools>
+      <item>Git</item>
+    </tools>
+    <group category="Domain">
+      <item>Distributed systems</item>
+    </group>
+  </skills>
+  <certifications id="certifications" title="Certifications">
+    <cert id="c1">
+      <name>Solutions Architect</name>
+      <issuer>AWS</issuer>
+      <date>2024-05</date>
+      <expires>2027-05</expires>
+      <credential_id>ABC-123</credential_id>
+      <url>https://example.com/cert</url>
+    </cert>
+  </certifications>
+  <awards id="awards" title="Awards">
+    <award id="w4">
+      <title>Engineering Excellence</title>
+      <awarder>Acme</awarder>
+      <date>2023</date>
+      <location>Remote</location>
+      <summary>For the latency work.</summary>
+    </award>
+  </awards>
+  <publications id="publications" title="Publications">
+    <publication id="u9">
+      <name>Queues That Do Not Surprise You</name>
+      <author>T. User</author>
+      <author>J. Roe</author>
+      <publisher>Example Conference</publisher>
+      <date>2022-11</date>
+      <url>https://example.com/paper</url>
+      <summary>On backpressure.</summary>
+    </publication>
+  </publications>
+  <volunteering id="volunteering" title="Volunteering">
+    <entry id="v5">
+      <position>Mentor</position>
+      <organization>Code Club</organization>
+      <location>Riverside, CA</location>
+      <url>https://example.com/club</url>
+      <start>2021</start>
+      <end>2022</end>
+      <stack>
+        <item>Python</item>
+      </stack>
+      <bullet>Ran weekly sessions.</bullet>
+    </entry>
+  </volunteering>
+  <languages id="languages" title="Languages">
+    <language fluency="native">English</language>
+    <language fluency="conversational">Spanish</language>
+  </languages>
+  <interests id="interests" title="Interests">
+    <item>Cycling</item>
+    <item>Film photography</item>
+  </interests>
+  <list id="highlights" title="Highlights">
+    <bullet>Open-source maintainer.</bullet>
+  </list>
+  <entries id="talks" title="Talks" hidden="true">
+    <entry id="t6">
+      <title>Latency Budgets</title>
+      <organization>Local Meetup</organization>
+      <location>Online</location>
+      <start>2023-04</start>
+      <end>2023-04</end>
+      <bullet>45 minute talk.</bullet>
+    </entry>
+  </entries>
+</resume>
