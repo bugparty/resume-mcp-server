@@ -95,4 +95,6 @@ copy of `tests/fixtures/test_data`, so they never touch your data. See
 add a tool.
 
 Other scripts in `scripts/`: `render_resume_cli.py` (render/compile from the
-command line) and `convert_latex_resumes.py` (import old LaTeX resumes).
+command line), `convert_latex_resumes.py` (import old LaTeX resumes) and
+`migrate_yaml_to_xml.py` (convert the former YAML storage, see
+[docs/deployment.md](docs/deployment.md#migrating-yaml-resumes-to-xml)).

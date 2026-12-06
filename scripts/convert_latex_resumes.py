@@ -1,6 +1,8 @@
-"""Convert legacy awesome-cv LaTeX resumes into resume YAML versions.
+"""Convert legacy awesome-cv LaTeX resumes into resume XML versions.
 
 uv run python scripts/convert_latex_resumes.py old/resume.tex [more.tex ...]
+
+A resume is written only if all of it fits the format; existing files are kept.
 """
 
 from __future__ import annotations
@@ -10,9 +12,13 @@ import re
 from pathlib import Path
 from typing import Any
 
+from resume_platform import legacy_import
 from resume_platform.paths import PROJECT_ROOT
+from resume_platform.resume import document, repository
 
 OUTPUT_BASE = PROJECT_ROOT / "data" / "resumes"
+#: Module file names that say which kind of entries they hold.
+ENTRY_MODULES = ("experience", "projects", "education")
 
 
 class ParseError(RuntimeError):
@@ -262,6 +268,8 @@ def convert_resume(main_tex: Path) -> dict[str, Any]:
             continue
         section_id = module_file.stem
         section = convert_module(module_file)
+        if section["type"] == "entries" and section_id in ENTRY_MODULES:
+            section["type"] = section_id
         section["id"] = section_id
         sections.append(section)
 
@@ -272,15 +280,29 @@ def convert_resume(main_tex: Path) -> dict[str, Any]:
     }
 
 
-def write_yaml(data: dict[str, Any], destination: Path) -> None:
-    import yaml
+def write_xml(tex_file: Path, output: Path) -> bool:
+    """Convert one resume; report and return False if it cannot be written."""
+    name = repository.validate_version_name(tex_file.stem)
+    destination = output / f"{name}{repository.SUFFIX}"
+    if destination.exists():
+        print(f"Skipped {tex_file}: {destination} already exists")
+        return False
+    result = legacy_import.convert(convert_resume(tex_file), name)
+    for note in result.notes:
+        print(f"{tex_file}: {note}")
+    if result.root is None:
+        for problem in result.problems:
+            print(f"{tex_file}: {problem}")
+        print(f"Not converted: {tex_file}")
+        return False
+    destination.write_text(
+        document.serialize(result.root, declaration=True), encoding="utf-8"
+    )
+    print(f"Converted {tex_file} -> {destination}")
+    return True
 
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    with destination.open("w", encoding="utf-8") as handle:
-        yaml.dump(data, handle, allow_unicode=True, sort_keys=False)
 
-
-def main(argv: list[str] | None = None) -> None:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "sources",
@@ -292,17 +314,14 @@ def main(argv: list[str] | None = None) -> None:
         "--output",
         type=Path,
         default=OUTPUT_BASE,
-        help="Target directory for YAML resumes",
+        help="Target directory for XML resumes",
     )
     args = parser.parse_args(argv)
 
     args.output.mkdir(parents=True, exist_ok=True)
-    for tex_file in args.sources:
-        data = convert_resume(tex_file)
-        destination = args.output / f"{tex_file.stem}.yaml"
-        write_yaml(data, destination)
-        print(f"Converted {tex_file} -> {destination}")
+    written = [write_xml(tex_file, args.output) for tex_file in args.sources]
+    return 0 if all(written) else 1
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

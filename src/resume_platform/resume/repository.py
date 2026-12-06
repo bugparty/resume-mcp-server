@@ -120,6 +120,24 @@ def require_migrated() -> None:
         )
 
 
+def legacy_files() -> dict[str, bytes]:
+    """The unmigrated YAML versions at the top level: name -> file content."""
+    resume_fs = get_resume_fs()
+    return {
+        filename.removesuffix(LEGACY_SUFFIX): resume_fs.readbytes(filename)
+        for filename in sorted(_top_level(LEGACY_SUFFIX))
+    }
+
+
+def archive_legacy(version_name: str, date: str) -> None:
+    """Move a migrated YAML version aside. It is never deleted or replaced."""
+    filename = f"{validate_version_name(version_name)}{LEGACY_SUFFIX}"
+    directory = f"{ARCHIVE_DIR}/yaml-{date}"
+    resume_fs = get_resume_fs()
+    resume_fs.makedirs(directory, recreate=True)
+    resume_fs.move(filename, f"{directory}/{filename}")
+
+
 def read_bytes(version_name: str) -> bytes:
     filename = _filename(version_name)
     resume_fs = get_resume_fs()

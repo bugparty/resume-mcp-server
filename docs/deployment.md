@@ -99,6 +99,28 @@ docker run --rm -p 18000:8000 resume-mcp:latest
 In a cluster, point `RESUME_FS_URL` / `JD_FS_URL` at S3-compatible storage so
 data survives pod restarts.
 
+## Migrating YAML resumes to XML
+
+Servers from the XML storage change on refuse to start while the resume storage
+still holds `.yaml` versions, so migrate before running the new image. Nothing
+is deleted: converted YAML files move to `archive/yaml-<date>/`.
+
+1. Back up the resume storage (for S3, copy the whole prefix).
+2. Stop the server: `kubectl -n resume-mcp scale deploy/resume-mcp-server --replicas=0`.
+3. Dry run against that storage, from a checkout of the new code (or a one-off
+   pod of the new image with the same secret):
+   `RESUME_FS_URL=... uv run python scripts/migrate_yaml_to_xml.py`.
+   The first line of the report names the storage it read. A version is
+   `blocked` if anything in it would be lost or guessed; fix its YAML and run
+   again (`--only NAME` limits the run to one version).
+4. Compare each version: export the old PDF with the previous release and the
+   new one from a converted copy of the storage, and read them side by side.
+5. Run again with `--apply`, deploy the new image, scale back to 1, then check
+   `/health`, the OAuth login, `list_resume_versions`, reading a version, one
+   edit and `preview_resume`.
+
+To go back, restore the backup and run the previous image.
+
 ## Authentication
 
 The HTTP transport can require an OAuth login protected by a single password.
