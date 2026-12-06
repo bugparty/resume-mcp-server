@@ -62,16 +62,16 @@ FORBIDDEN_IMPORTS = {
         "resume_platform.interfaces",
         "resume_platform.publishing",
         "resume_platform.vector_search",
-        "resume_platform.resume_renderer",
+        "resume_platform.latex_renderer",
     ],
     "resume_platform.resume": [
         "resume_platform.interfaces",
         "resume_platform.publishing",
         "resume_platform.vector_search",
-        "resume_platform.resume_renderer",
+        "resume_platform.latex_renderer",
+        "resume_platform.latex_compile",
     ],
-    "resume_platform.resume_input_parser": ["resume_platform.interfaces"],
-    "resume_platform.resume_renderer": [
+    "resume_platform.latex_compile": [
         "resume_platform.interfaces",
         "resume_platform.publishing",
     ],
@@ -107,7 +107,7 @@ def test_dependencies_point_inward() -> None:
 # --- Principle 2: resume persistence only through the repository -------------
 
 RESUME_FS_ALLOWED = {
-    "src/resume_platform/resume/repository.py": "owns the <version>.yaml layout",
+    "src/resume_platform/resume/repository.py": "owns the <version>.xml layout",
     "src/resume_platform/infrastructure/filesystem.py": "defines it",
     "src/resume_platform/infrastructure/bootstrap.py": "initialises storage",
     "src/resume_platform/interfaces/mcp/server.py": "data:// raw file resource",

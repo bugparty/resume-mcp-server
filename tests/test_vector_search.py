@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import dataclasses
+import json
 import sys
 from pathlib import Path
 
@@ -7,45 +9,52 @@ import pytest
 
 from resume_platform import vector_search
 from resume_platform.infrastructure import llm_config
+from resume_platform.resume import document, model
 
 
-def _sample_resume() -> dict:
-    return {
-        "sections": [
-            {
-                "id": "experience",
-                "type": "experience",
-                "entries": [
-                    {
-                        "title": "ML Engineer",
-                        "organization": "OpenAI",
-                        "period": "2024-2025",
-                        "location": "Remote",
-                        "bullets": [
-                            "Built distributed systems for inference.",
-                            "Improved retrieval quality for resume search.",
-                        ],
-                    }
-                ],
-            },
-            {
-                "id": "projects",
-                "type": "projects",
-                "entries": [
-                    {
-                        "title": "Resume MCP",
-                        "organization": "Personal",
-                        "period": "2025",
-                        "location": "Seattle",
-                        "bullets": [
-                            "Implemented vector search with bullet-level indexing."
-                        ],
-                    }
-                ],
-            },
-            {"id": "skills", "type": "skills", "content": []},
-        ]
-    }
+def _sample_resume(bullet: str = "Built distributed systems for inference."):
+    return model.from_xml(
+        document.parse(
+            f"""<resume lang="en">
+  <header><first_name>A</first_name><last_name>B</last_name></header>
+  <layout template="awesome-cv"><order>
+    <ref id="experience"/><ref id="projects"/><ref id="skills"/>
+  </order></layout>
+  <experience id="experience" title="Work">
+    <entry id="ml">
+      <position>ML Engineer</position><company><b>OpenAI</b></company>
+      <location>Remote</location><start>2024</start><end>present</end>
+      <stack><item>Go</item><item>CUDA</item></stack>
+      <bullet>{bullet}</bullet>
+      <bullet>Improved <code>retrieval</code> quality for resume search.</bullet>
+    </entry>
+  </experience>
+  <projects id="projects" title="Projects">
+    <entry id="rm">
+      <name>Resume MCP</name><organization>Personal</organization>
+      <start>2025</start>
+      <bullet>Implemented vector search with bullet-level indexing.</bullet>
+    </entry>
+  </projects>
+  <skills id="skills" title="Skills"><tools><item>Git</item></tools></skills>
+</resume>"""
+        )
+    )
+
+
+def _reordered_resume():
+    """The same experience entry, behind another one."""
+    resume = _sample_resume()
+    experience = resume.sections[0]
+    other = dataclasses.replace(
+        experience.records[0],
+        id="zz",
+        fields={"position": (model.Text("Intern"),)},
+        bullets=(),
+        lists={},
+    )
+    moved = dataclasses.replace(experience, records=(other, *experience.records))
+    return dataclasses.replace(resume, sections=(moved, *resume.sections[1:]))
 
 
 class FakeEmbeddings:
@@ -84,11 +93,11 @@ class FakeCollection:
         metadatas: list[dict],
         embeddings: list[list[float]],
     ) -> None:
-        for item_id, document, metadata, embedding in zip(
+        for item_id, text, metadata, embedding in zip(
             ids, documents, metadatas, embeddings, strict=True
         ):
             self.store[item_id] = {
-                "document": document,
+                "document": text,
                 "metadata": metadata,
                 "embedding": embedding,
             }
@@ -136,34 +145,66 @@ def test_build_chunks_from_resume_extracts_entry_and_bullet_metadata() -> None:
 
     assert len(chunks) == 5
 
-    entry_chunk = next(
-        chunk for chunk in chunks if chunk.metadata["chunk_level"] == "entry"
-    )
+    entry_chunk = next(c for c in chunks if c.metadata["chunk_level"] == "entry")
     assert entry_chunk.metadata["entry_type"] == "experience"
     assert entry_chunk.metadata["versions"] == "resume_a"
-    assert "Title: ML Engineer" in entry_chunk.text
-    assert "Bullets:" in entry_chunk.text
+    assert entry_chunk.metadata["title"] == "ML Engineer"
+    assert entry_chunk.metadata["organization"] == "OpenAI"
+    assert entry_chunk.metadata["period"] == "2024 - present"
+    assert entry_chunk.text.splitlines() == [
+        "Position: ML Engineer",
+        "Company: OpenAI",
+        "Location: Remote",
+        "Dates: 2024 - present",
+        "Stack: Go, CUDA",
+        "Bullets:",
+        "- Built distributed systems for inference.",
+        "- Improved retrieval quality for resume search.",
+    ]
+    assert json.loads(entry_chunk.metadata["locations"]) == [
+        {"version": "resume_a", "path": "experience/entry[@id='ml']"}
+    ]
 
     bullet_chunk = next(
-        chunk
-        for chunk in chunks
-        if chunk.metadata["chunk_level"] == "bullet"
-        and chunk.metadata["entry_type"] == "projects"
+        c
+        for c in chunks
+        if c.metadata["chunk_level"] == "bullet"
+        and c.metadata["entry_type"] == "projects"
     )
     assert bullet_chunk.text == "Implemented vector search with bullet-level indexing."
     assert bullet_chunk.metadata["title"] == "Resume MCP"
     assert bullet_chunk.metadata["organization"] == "Personal"
+    assert json.loads(bullet_chunk.metadata["locations"])[0]["path"] == (
+        "projects/entry[@id='rm']/bullet[1]"
+    )
 
 
-def test_merge_chunks_deduplicates_versions() -> None:
-    resume = _sample_resume()
-    chunks = vector_search._build_chunks_from_resume("resume_a", resume)
-    chunks += vector_search._build_chunks_from_resume("resume_b", resume)
+def test_markup_is_not_embedded() -> None:
+    chunks = vector_search._build_chunks_from_resume("a", _sample_resume())
+    assert not any("<" in c.text or "**" in c.text or "`" in c.text for c in chunks)
+    assert any(
+        c.text == "Improved retrieval quality for resume search." for c in chunks
+    )
+
+
+def test_locations_cover_every_version() -> None:
+    chunks = vector_search._build_chunks_from_resume("resume_a", _sample_resume())
+    chunks += vector_search._build_chunks_from_resume("resume_b", _reordered_resume())
 
     merged = vector_search._merge_chunks(chunks)
 
-    assert len(merged) == 5
-    assert all(chunk.metadata["versions"] == "resume_a,resume_b" for chunk in merged)
+    assert len(merged) == 6  # the extra entry
+    shared = next(c for c in merged if c.text.startswith("Position: ML Engineer"))
+    assert shared.metadata["versions"] == "resume_a,resume_b"
+    assert json.loads(shared.metadata["locations"]) == [
+        {"version": "resume_a", "path": "experience/entry[@id='ml']"},
+        {"version": "resume_b", "path": "experience/entry[@id='ml']"},
+    ]
+    bullet = next(c for c in merged if c.text.startswith("Built distributed"))
+    assert [loc["version"] for loc in json.loads(bullet.metadata["locations"])] == [
+        "resume_a",
+        "resume_b",
+    ]
 
 
 def test_build_index_reuses_cached_embeddings_and_writes_status(
@@ -186,7 +227,7 @@ def test_build_index_reuses_cached_embeddings_and_writes_status(
         )(),
     )
     monkeypatch.setattr(vector_search, "list_versions", lambda: ["resume_a"])
-    monkeypatch.setattr(vector_search, "load_resume", lambda version: _sample_resume())
+    monkeypatch.setattr(vector_search, "load_model", lambda version: _sample_resume())
 
     fresh_chunks = vector_search._merge_chunks(
         vector_search._build_chunks_from_resume("resume_a", _sample_resume())
@@ -218,6 +259,43 @@ def test_build_index_reuses_cached_embeddings_and_writes_status(
     assert result["new_embeddings"] == 4
     assert len(fake_embeddings.embed_documents_calls) == 1
     assert (tmp_path / "vector_db" / "index_status.json").exists()
+
+
+def test_bullet_edit_reembeds_only_that_bullet(monkeypatch) -> None:
+    collection, embeddings = FakeCollection(), FakeEmbeddings()
+    stored = {"resume_a": _sample_resume()}
+    monkeypatch.setattr(vector_search, "list_versions", lambda: ["resume_a"])
+    monkeypatch.setattr(vector_search, "load_model", stored.__getitem__)
+    monkeypatch.setattr(
+        vector_search, "_get_client_and_collection", lambda: (object(), collection)
+    )
+    monkeypatch.setattr(
+        vector_search, "get_embedding_model", lambda provider=None: embeddings
+    )
+    vector_search.build_index()
+    stored["resume_a"] = _sample_resume("Built a new thing.")
+
+    result = vector_search.build_index()
+
+    # The changed bullet and the entry that contains it; the other bullets of
+    # that entry keep their embeddings.
+    assert result["new_embeddings"] == 2
+    assert [text.splitlines()[0] for text in embeddings.embed_documents_calls[-1]] == [
+        "Position: ML Engineer",
+        "Built a new thing.",
+    ]
+
+
+def test_search_results_list_locations(monkeypatch) -> None:
+    item = vector_search._build_search_result_item(
+        rank=1,
+        document="d",
+        metadata={"locations": '[{"version": "a", "path": "p"}]', "versions": "a"},
+        distance=0.25,
+    )
+    assert item["locations"] == [{"version": "a", "path": "p"}]
+    assert "indices" not in item
+    assert "locations" not in item["metadata"]
 
 
 def test_ensure_filesystems_initialized_delegates_to_bootstrap(monkeypatch) -> None:
@@ -388,7 +466,7 @@ def test_build_index_returns_clear_error_when_document_embeddings_fail(
         )(),
     )
     monkeypatch.setattr(vector_search, "list_versions", lambda: ["resume_a"])
-    monkeypatch.setattr(vector_search, "load_resume", lambda version: _sample_resume())
+    monkeypatch.setattr(vector_search, "load_model", lambda version: _sample_resume())
     monkeypatch.setattr(
         vector_search,
         "_get_client_and_collection",

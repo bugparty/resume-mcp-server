@@ -35,6 +35,7 @@ from resume_platform.infrastructure.filesystem import (
     get_resume_fs,
 )
 from resume_platform.paths import PROJECT_ROOT
+from resume_platform.resume import repository
 from resume_platform.vector_search import mark_index_stale
 
 from . import telemetry
@@ -44,18 +45,20 @@ from .tools import TOOLS, ToolSpec
 
 logger = logging.getLogger(__name__)
 
-TEXT_SUFFIXES = {".yaml", ".yml", ".json", ".md", ".txt", ".tex"}
+TEXT_SUFFIXES = {".xml", ".yaml", ".yml", ".json", ".md", ".txt", ".tex"}
 
 
 def start_runtime() -> None:
     """Load ``.env``, configure logging and bootstrap settings + storage.
 
     Idempotent. Filesystem-init failures propagate: refusing to start beats
-    silently serving from throwaway storage.
+    silently serving from throwaway storage. So do unmigrated YAML versions,
+    which this server cannot read.
     """
     load_dotenv(PROJECT_ROOT / ".env", override=False)
     telemetry.configure_logging()
     bootstrap()
+    repository.require_migrated()
 
 
 def _with_index_invalidation(spec: ToolSpec) -> Callable[..., Any]:

@@ -145,6 +145,51 @@ def parse_date(text: str) -> PartialDate | Present:
     return PartialDate(*(int(part) for part in text.split("-")))
 
 
+_MONTHS = [
+    "Jan",
+    "Feb",
+    "Mar",
+    "Apr",
+    "May",
+    "Jun",
+    "Jul",
+    "Aug",
+    "Sep",
+    "Oct",
+    "Nov",
+    "Dec",
+]
+
+
+def _format_date(value: PartialDate | Present, chinese: bool) -> str:
+    if isinstance(value, Present):
+        return "至今" if chinese else "Present"
+    if chinese:
+        parts = [value.year, value.month, value.day]
+        return ".".join(
+            str(part) if index == 0 else f"{part:02d}"
+            for index, part in enumerate(parts)
+            if part is not None
+        )
+    if value.month is None:
+        return str(value.year)
+    month = _MONTHS[value.month - 1]
+    if value.day is None:
+        return f"{month} {value.year}"
+    return f"{month} {value.day}, {value.year}"
+
+
+def format_dates(
+    start: PartialDate | Present | None,
+    end: PartialDate | Present | None,
+    lang: str,
+) -> str:
+    """``Mar 2020 – Present`` / ``2020.03 – 至今``; either side may be absent."""
+    chinese = lang.split("-")[0] == "zh"
+    shown = [_format_date(v, chinese) for v in (start, end) if v is not None]
+    return " – ".join(dict.fromkeys(shown))
+
+
 def record_path(section_id: str, record: Record) -> str:
     return f"{section_id}/{record.tag}[@id='{record.id}']"
 

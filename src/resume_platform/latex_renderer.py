@@ -17,13 +17,12 @@ from .paths import template_dir
 from .resume.model import (
     Inline,
     Link,
-    PartialDate,
-    Present,
     Record,
     Resume,
     Section,
     Styled,
     Text,
+    format_dates,
     plain,
     profile_handle,
 )
@@ -116,39 +115,6 @@ def _section_title(title: str) -> str:
     Each of the three is therefore passed as its own group."""
     head = [*title[:3], "", "", ""][:3]
     return "".join(f"{{{escape_tex(c)}}}" for c in head) + escape_tex(title[3:])
-
-
-def _format_date(value: PartialDate | Present, lang: str, present: str) -> str:
-    if isinstance(value, Present):
-        return present
-    if lang.split("-")[0] == "zh":
-        parts = [value.year, value.month, value.day]
-        return ".".join(
-            str(part) if index == 0 else f"{part:02d}"
-            for index, part in enumerate(parts)
-            if part is not None
-        )
-    if value.month is None:
-        return str(value.year)
-    month = _MONTHS[value.month - 1]
-    if value.day is None:
-        return f"{month} {value.year}"
-    return f"{month} {value.day}, {value.year}"
-
-
-def format_dates(
-    start: PartialDate | Present | None,
-    end: PartialDate | Present | None,
-    lang: str,
-) -> str:
-    """``Mar 2020 – Present`` / ``2020.03 – 至今``; either side may be absent."""
-    present = "至今" if lang.split("-")[0] == "zh" else "Present"
-    shown = [
-        _format_date(value, lang, present)
-        for value in (start, end)
-        if value is not None
-    ]
-    return " – ".join(dict.fromkeys(shown))
 
 
 def _has_content(value: object) -> bool:

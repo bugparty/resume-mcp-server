@@ -6,9 +6,9 @@ versions, edit them section by section, search your past experience
 semantically, and export polished PDFs (LaTeX, awesome-cv) or Overleaf
 projects.
 
-Resumes are stored as schema-validated YAML (one file per version). The
-assistant edits them through a Markdown text view; every edit is parsed back,
-validated, and only then saved.
+Resumes are stored as XML (one file per version), validated against
+[schemas/resume.xsd](schemas/resume.xsd). The content is separate from the
+template that prints it, and nothing invalid is ever saved.
 
 ## Quick start
 
@@ -50,18 +50,15 @@ anyone with the URL can read and change your resumes.
 ## Tools
 
 All tools address a resume by `version_name` (e.g. `resume`, without
-`.yaml`). Text tools take an optional `section_id` — omit it to work on the
-whole resume.
+`.xml`).
 
 | Area | Tools |
 |---|---|
 | Versions | `list_resume_versions`, `create_resume_version`, `copy_resume_version`, `delete_resume_version` |
-| Reading | `load_complete_resume`, `list_resume_sections`, `read_resume_text` |
-| Editing | `replace_resume_text`, `insert_resume_text`, `delete_resume_text`, `replace_resume_section` |
-| Layout | `get_resume_layout`, `set_resume_layout` |
+| Reading | `load_complete_resume`, `list_resume_sections` |
 | Search | `search_resume_entries`, `build_vector_index`, `get_vector_index_status` |
 | Export | `export_resume`, `preview_resume` |
-| Help | `get_resume_yaml_format`, `diagnose_filesystems` |
+| Help | `get_resume_format`, `diagnose_filesystems` |
 
 Full parameter reference: [docs/mcp_tools.md](docs/mcp_tools.md) (generated
 from the code).
@@ -98,5 +95,4 @@ copy of `tests/fixtures/test_data`, so they never touch your data. See
 add a tool.
 
 Other scripts in `scripts/`: `render_resume_cli.py` (render/compile from the
-command line), `validate_resume_yaml.py`, `convert_latex_resumes.py`
-(import old LaTeX resumes) and `view_parsing_logs.py`.
+command line) and `convert_latex_resumes.py` (import old LaTeX resumes).

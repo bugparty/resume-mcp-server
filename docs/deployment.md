@@ -59,7 +59,7 @@ curl http://localhost:8000/health
 
 ## Directories and Persistence
 
-- `data/`: Resume YAML files, output PDFs (e.g., `data/resumes/output/`)
+- `data/`: Resume XML files, output PDFs (e.g., `data/resumes/output/`)
 - `templates/`: LaTeX template resources
 
 ## Troubleshooting

@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<resume lang="en">
+  <header>
+    <first_name>First</first_name>
+    <last_name>Last</last_name>
+    <label>Job Title</label>
+    <email>name@example.com</email>
+    <phone>+1 555 0100</phone>
+    <location>
+      <city>City</city>
+      <region>State</region>
+    </location>
+    <profile network="github" username="username" url="https://github.com/username"/>
+    <profile network="linkedin" username="username" url="https://linkedin.com/in/username"/>
+  </header>
+  <layout template="awesome-cv">
+    <order>
+      <ref id="summary"/>
+      <ref id="experience"/>
+      <ref id="education"/>
+      <ref id="skills"/>
+      <ref id="projects"/>
+    </order>
+  </layout>
+  <summary id="summary" title="Summary">
+    <bullet>Brief professional summary highlighting key experience and skills.</bullet>
+  </summary>
+  <experience id="experience" title="Experience">
+    <entry id="ex">
+      <position>Job Title</position>
+      <company>Company Name</company>
+      <location>City, State</location>
+      <start>2022-01</start>
+      <end>present</end>
+      <bullet>Key achievement with a measurable result.</bullet>
+    </entry>
+  </experience>
+  <education id="education" title="Education">
+    <entry id="ed">
+      <degree>Degree</degree>
+      <area>Field of Study</area>
+      <institution>University Name</institution>
+      <location>City, State</location>
+      <start>2018-09</start>
+      <end>2022-06</end>
+    </entry>
+  </education>
+  <skills id="skills" title="Technical Skills">
+    <programming_languages>
+      <item>Language</item>
+    </programming_languages>
+    <tools>
+      <item>Tool</item>
+    </tools>
+  </skills>
+  <projects id="projects" title="Projects">
+    <entry id="pr">
+      <name>Project Name</name>
+      <organization>Personal</organization>
+      <start>2024</start>
+      <bullet>What the project does and what it achieved.</bullet>
+    </entry>
+  </projects>
+</resume>

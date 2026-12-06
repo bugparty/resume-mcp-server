@@ -7,18 +7,21 @@ src/resume_platform/
 │   ├── tools.py           # one function per tool + the TOOLS registry
 │   ├── telemetry.py       # call logging, failure log, /error-logs
 │   ├── auth.py            # password OAuth for the HTTP transport
-│   └── prompts.py         # agent prompt, YAML format documentation
+│   └── prompts.py         # agent prompt, XML format documentation
 ├── resume/                # the domain
-│   ├── repository.py      # <version>.yaml persistence, name validation
-│   ├── versions.py        # create / copy / delete versions
-│   ├── layout.py          # section order & visibility (style block)
-│   ├── views.py           # YAML -> Markdown text view
-│   └── editing.py         # Markdown edits -> parsed, validated YAML
-├── resume_input_parser.py # Markdown section parsers used by editing
-├── resume_renderer.py     # YAML -> LaTeX (Jinja templates) + remote compile
-├── publishing.py          # PDF / Overleaf export to output storage + S3
+│   ├── document.py        # safe XML parsing, XSD validation, canonical form
+│   ├── model.py           # the resume as template-neutral data
+│   ├── ids.py             # stable record ids
+│   ├── repository.py      # <version>.xml persistence, name validation
+│   ├── versions.py        # create / copy / describe / delete versions
+│   └── views.py           # Markdown preview and section list
+├── latex_renderer.py      # model -> LaTeX through a template package
+├── template_manifest.py   # what a template package prints, and its headings
+├── latex_compile.py       # the remote LaTeX compile service
+├── publishing.py          # PDF / Overleaf / XML export to output storage + S3
 ├── page_preview.py        # PDF pages -> PNGs with page boundaries marked
-├── vector_search.py       # Chroma index over experience/project entries
+├── vector_search.py       # Chroma index over experience-like entries
+├── legacy_import.py       # one-way conversion of the former YAML versions
 ├── paths.py               # repo locations (templates, schemas)
 └── infrastructure/        # settings, filesystems, bootstrap, S3, embeddings
 ```
@@ -39,33 +42,40 @@ do it per test in `tests/conftest.py`. See
 
 ## Data model
 
-One YAML document per version (`resumes/<version_name>.yaml`) validated by
-`schemas/resume_schema.json`: `metadata` (the header), a list of `sections`
-(`summary`, `skills`, `experience`, `projects`, `education`, `raw`) and an
-optional `style` block (`section_order`, `section_disabled`). New versions
-start from `templates/resume_template.yaml`.
+One XML document per version (`resumes/<version_name>.xml`), validated by
+`schemas/resume.xsd` plus the few rules XSD cannot say (`resume/document.py`).
+`schemas/example_resume.xml` shows every section type. A document holds `meta`
+(what the version is for; never printed or exported), `header`, `layout`
+(template, section order, template options) and the sections: semantic ones
+(`summary`, `experience`, `education`, ...) and the generic `list` and
+`entries`. Records have a short stable `id`, so a path such as
+`experience/entry[@id='k7']` keeps working when entries move. New versions
+start from `templates/resume_template.xml`.
 
-Editing goes through a Markdown view: `views` renders a section (or the whole
-resume) to Markdown, the client edits text, `editing` parses it back with the
-section's parser, validates the result (non-empty, single section, matching
-heading…) and only then saves. A failed edit never writes.
+Storage is canonical: `save_document` validates and serialises one way, and a
+failed save writes nothing. The server refuses to start while unmigrated YAML
+versions remain in storage.
+
+Templates, the Markdown preview and vector search read the data model
+(`resume/model.py`), not the XML. A template is a package directory such as
+`templates/awesome-cv/`: Jinja templates, class, fonts and a manifest saying
+which layouts it uses and which fields it prints; anything it leaves out is
+reported as a warning on export and preview.
 
 ## MCP tool conventions
 
-- Address resumes by `version_name`, sections by `section_id`; text tools take
-  an optional `section_id` (omitted = whole resume).
+- Address resumes by `version_name`.
 - Raise on failure with an actionable message; FastMCP returns it as a tool
   error. Do not return `"[Error] ..."` strings or `{"error": ...}` payloads.
-- Reads return dicts or Markdown; writes return a confirmation (or the
-  updated layout).
+- Reads return dicts, XML or Markdown; writes return a short result.
 - Keep tool functions thin; put logic in the domain modules.
 
 ### Adding a tool
 
 1. Implement the behaviour in the domain (`resume/`, `publishing.py`, …) with
    unit tests.
-2. Add a function to `interfaces/mcp/tools.py` using the `VersionName` /
-   `SectionId` annotated types, with a docstring written for the LLM.
+2. Add a function to `interfaces/mcp/tools.py` using the `VersionName`
+   annotated type, with a docstring written for the LLM.
 3. Register it in `TOOLS` (`_read`, `_write`, or a `ToolSpec` for special
    annotations). `_write` tools automatically mark the vector index stale.
 4. Add it to `EXPECTED_TOOLS` and a round-trip test in

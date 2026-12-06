@@ -1,17 +1,43 @@
-"""Version lifecycle (create/copy/delete), layout, and read-only views."""
+"""Version lifecycle (create/copy/delete/describe) and read-only views."""
 
 from __future__ import annotations
 
 import pytest
 
-from resume_platform.resume import layout, repository, versions, views
+from resume_platform.infrastructure.filesystem import get_resume_fs
+from resume_platform.resume import document, repository, versions, views
+
+
+def content(version_name: str) -> str:
+    """A version without its meta."""
+    root = repository.load_document(version_name)
+    meta = root.find("meta")
+    if meta is not None:
+        root.remove(meta)
+    return document.serialize(root)
+
+
+def with_job_meta(version_name: str) -> None:
+    root = repository.load_document(version_name)
+    meta = document.parse_fragment(
+        "<meta><created>2020-01-01T00:00:00Z</created><company>Acme</company>"
+        "<role>SRE</role><status>applied</status><jd>Long text</jd></meta>"
+    )[0]
+    root.insert(0, meta)
+    repository.save_document(version_name, root)
 
 
 def test_create_version_from_template() -> None:
     message = versions.create_version("fresh")
     assert "fresh" in message
     assert "fresh" in repository.list_versions()
-    assert repository.load_resume("fresh") == repository.load_template()
+    template = document.serialize(repository.load_template())
+    assert content("fresh") == template
+
+
+def test_template_offers_the_usual_sections() -> None:
+    tags = {s.tag for s in document.sections(repository.load_template())}
+    assert tags == {"summary", "experience", "education", "skills", "projects"}
 
 
 def test_create_existing_version_fails() -> None:
@@ -19,9 +45,37 @@ def test_create_existing_version_fails() -> None:
         versions.create_version("resume")
 
 
-def test_copy_version_duplicates_content() -> None:
+def test_create_and_copy_start_fresh_meta() -> None:
+    with_job_meta("resume")
     versions.copy_version("resume", "resume_copy")
-    assert repository.load_resume("resume_copy") == repository.load_resume("resume")
+    versions.create_version("fresh")
+    for name in ("resume_copy", "fresh"):
+        meta = repository.load_document(name).find("meta")
+        assert [child.tag for child in meta] == ["created", "modified"], name
+        assert meta.findtext("created") == meta.findtext("modified")
+        assert not meta.findtext("created").startswith("2020")
+    assert content("resume_copy") == content("resume")
+    assert repository.load_document("resume").findtext("meta/company") == "Acme"
+
+
+def test_describe_versions() -> None:
+    with_job_meta("resume")
+    get_resume_fs().writetext("broken.xml", "<resume>")
+    described = {item["name"]: item for item in versions.describe_versions()}
+    assert described["resume"]["company"] == "Acme"
+    assert described["resume"]["role"] == "SRE"
+    assert described["resume"]["status"] == "applied"
+    assert described["resume"]["modified"]
+    other = described["resume_tesla_ml_performance_intern"]
+    assert other == {
+        "name": "resume_tesla_ml_performance_intern",
+        "company": None,
+        "role": None,
+        "status": None,
+        "modified": None,
+    }
+    # One unreadable version must not hide the others.
+    assert "broken.xml" in described["broken"]["invalid"]
 
 
 @pytest.mark.parametrize(
@@ -53,83 +107,65 @@ def test_delete_missing_version_fails() -> None:
         versions.delete_version("missing")
 
 
-# --- layout -------------------------------------------------------------------
-
-
-def test_layout_defaults_to_empty() -> None:
-    assert layout.get_layout("resume") == {"section_order": [], "section_disabled": {}}
-
-
-def test_hide_and_show_sections() -> None:
-    hidden = layout.set_layout("resume", hidden=["summary"])
-    assert hidden["section_disabled"] == {"summary": True}
-    assert "## Summary" not in views.render_resume_markdown("resume")
-
-    shown = layout.set_layout("resume", hidden=[])
-    assert shown["section_disabled"] == {}
-    assert "## Summary" in views.render_resume_markdown("resume")
-
-
-def test_order_only_keeps_hidden_sections() -> None:
-    layout.set_layout("resume", hidden=["education"])
-    result = layout.set_layout("resume", order=["skills", "summary"])
-    assert result["section_order"] == ["skills", "summary"]
-    assert result["section_disabled"] == {"education": True}
-    rendered = views.render_resume_markdown("resume")
-    assert rendered.index("## Skills") < rendered.index("## Summary")
-
-
-def test_empty_order_restores_document_order() -> None:
-    layout.set_layout("resume", order=["skills", "summary"])
-    assert layout.set_layout("resume", order=[])["section_order"] == []
-
-
-@pytest.mark.parametrize(
-    "changes",
-    [{"order": ["skills", "nope"]}, {"order": ["skills"], "hidden": ["nope"]}],
-)
-def test_unknown_id_raises_and_saves_nothing(changes) -> None:
-    before = layout.get_layout("resume")
-    with pytest.raises(repository.SectionNotFoundError):
-        layout.set_layout("resume", **changes)
-    assert layout.get_layout("resume") == before
-
-
-def test_header_cannot_be_reordered_or_hidden() -> None:
-    with pytest.raises(ValueError, match="always renders first"):
-        layout.set_layout("resume", order=["header", "skills"])
-
-
-def test_set_layout_requires_a_change() -> None:
-    with pytest.raises(ValueError, match="order.*hidden"):
-        layout.set_layout("resume")
-
-
-def test_apply_layout_orders_then_appends_and_filters() -> None:
-    sections = [{"id": i} for i in ("a", "b", "c", "d")]
-    style = {"section_order": ["c", "a"], "section_disabled": {"b": True}}
-    assert [s["id"] for s in layout.apply_layout(sections, style)] == ["c", "a", "d"]
-
-
 # --- views --------------------------------------------------------------------
 
 
-def test_list_sections_includes_header_and_hints() -> None:
-    layout.set_layout("resume", hidden=["education"])
-    sections = views.list_sections("resume")
-    ids = [s["id"] for s in sections]
-    assert ids[0] == "header"
-    assert {"summary", "skills", "experience", "education"} <= set(ids)
-    education = next(s for s in sections if s["id"] == "education")
-    assert education["enabled"] is False
-    assert all(s["format_hint"] for s in sections)
+def set_hidden(section_id: str) -> None:
+    root = repository.load_document("resume")
+    repository.find_section(root, section_id).set("hidden", "true")
+    repository.save_document("resume", root)
 
 
-def test_read_resume_text_header_section() -> None:
-    text = views.read_resume_text("resume", "header")
-    assert text.startswith(views.FORMAT_INSTRUCTION_COMMENT)
-    assert "## Header" in text
-    assert "first_name:" in text
+def test_markdown_preview() -> None:
+    markdown = views.render_resume_markdown("resume")
+    assert markdown.startswith("# Test User\nDeepSeek Test Engineer\n")
+    assert "https://github.com/github-user" in markdown
+    assert "- **8+ years of experience** tailoring" in markdown
+    assert "### AI Resume Agent — Open Source Project (Remote) | 2023 – Present" in (
+        markdown
+    )
+    assert "- Languages: Python, Markdown, YAML" in markdown
+    assert markdown.index("## Summary") < markdown.index("## Skills")
+
+
+def test_markdown_preview_shows_every_kind_of_content() -> None:
+    from resume_platform.paths import EXAMPLE_RESUME_PATH
+
+    get_resume_fs().writebytes("example.xml", EXAMPLE_RESUME_PATH.read_bytes())
+    markdown = views.render_resume_markdown("example")
+    for text in (
+        "with `io_uring`.",
+        "*on-call* guide, [now public](https://example.com/guide)",
+        "Stack: Go, Kubernetes",
+        "Developer tooling company.",
+        "Coursework: Operating Systems, High Performance Computing",
+        "- Programming Languages: Python, **C++**",
+        "- Solutions Architect — AWS (May 2024)",
+        "For the latency work.",
+        "T. User, J. Roe",
+        "- English: Native",
+        "Cycling, Film photography",
+        "- Open-source maintainer.",
+    ):
+        assert text in markdown, text
+    assert "Latency Budgets" not in markdown, "hidden section"
+    assert "Full job description" not in markdown, "meta is not part of a resume"
+
+
+def test_hidden_sections_leave_the_preview_but_stay_listed() -> None:
+    set_hidden("education")
+    assert "## Education" not in views.render_resume_markdown("resume")
+    listed = {s["id"]: s for s in views.list_sections("resume")}
+    assert listed["education"] == {
+        "id": "education",
+        "type": "education",
+        "title": "Education",
+        "hidden": True,
+        "records": 1,
+    }
+    assert listed["summary"]["records"] == 2
+    assert listed["skills"]["records"] == 2
+    assert list(listed) == ["summary", "education", "skills", "experience"]
 
 
 def test_render_resume_markdown_missing_version() -> None:

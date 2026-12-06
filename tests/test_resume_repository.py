@@ -1,9 +1,14 @@
+"""Storage of resume versions as validated, canonical XML."""
+
 from __future__ import annotations
+
+import re
 
 import pytest
 from fs.errors import FSError
 
-from resume_platform.resume import repository
+from resume_platform.infrastructure.filesystem import get_resume_fs
+from resume_platform.resume import document, repository
 
 
 class _FakeWalk:
@@ -11,7 +16,8 @@ class _FakeWalk:
         self._entries = entries
 
     def files(self, filter=None):
-        return list(self._entries)
+        suffix = filter[0].removeprefix("*")
+        return [path for path in self._entries if path.endswith(suffix)]
 
 
 class _FakeFS:
@@ -30,70 +36,125 @@ class _FakeFSErrorFS(_FakeFS):
 
 
 def test_list_versions_from_top_level(monkeypatch) -> None:
-    fs = _FakeFS(
-        top_level=["resume.yaml", "foo.txt", "backend.yaml"],
-        recursive=[],
-    )
+    fs = _FakeFS(top_level=["resume.xml", "foo.txt", "backend.xml"], recursive=[])
     monkeypatch.setattr(repository, "get_resume_fs", lambda: fs)
-
-    versions = repository.list_versions()
-
-    assert versions == ["backend", "resume"]
+    assert repository.list_versions() == ["backend", "resume"]
 
 
-def test_list_versions_falls_back_to_recursive_scan(monkeypatch) -> None:
-    fs = _FakeFS(
+@pytest.mark.parametrize("fake", [_FakeFS, _FakeFSErrorFS])
+def test_list_versions_falls_back_to_recursive_scan(monkeypatch, fake) -> None:
+    fs = fake(
         top_level=[],
         recursive=[
-            "resumes/resume.yaml",
-            "/nested/platform.yaml",
+            "resumes/resume.xml",
+            "/nested/platform.xml",
             "resumes/ignore.txt",
-            "resumes/resume.yaml",
+            "resumes/resume.xml",
         ],
     )
     monkeypatch.setattr(repository, "get_resume_fs", lambda: fs)
-
-    versions = repository.list_versions()
-
-    assert versions == ["platform", "resume"]
+    assert repository.list_versions() == ["platform", "resume"]
 
 
-def test_list_versions_falls_back_when_listdir_errors(monkeypatch) -> None:
-    fs = _FakeFSErrorFS(
-        top_level=[],
-        recursive=["resumes/fallback_a.yaml", "nested/fallback_b.yaml"],
-    )
-    monkeypatch.setattr(repository, "get_resume_fs", lambda: fs)
+def test_archived_yaml_does_not_count_as_pending(monkeypatch) -> None:
+    archived = ["/archive/yaml-2026-12-05/resume.yaml"]
+    for top, walked, pending in [
+        (["archive"], archived, []),
+        (["resume.xml", "archive"], archived, []),
+        (["resume.xml", "b.yaml", "a.yaml"], [], ["a.yaml", "b.yaml"]),
+        ([], ["/nested/old.yaml", *archived], ["old.yaml"]),
+    ]:
+        fs = _FakeFS(top_level=top, recursive=walked)
+        monkeypatch.setattr(repository, "get_resume_fs", lambda fs=fs: fs)
+        assert repository.pending_yaml() == pending, top
 
-    versions = repository.list_versions()
 
-    assert versions == ["fallback_a", "fallback_b"]
+def test_yaml_versions_block_startup() -> None:
+    assert repository.pending_yaml() == []
+    repository.require_migrated()
+    get_resume_fs().writetext("x.yaml", "metadata: {}\n")
+    assert repository.pending_yaml() == ["x.yaml"]
+    with pytest.raises(RuntimeError) as caught:
+        repository.require_migrated()
+    assert "x.yaml" in str(caught.value)
+    assert "scripts/migrate_yaml_to_xml.py" in str(caught.value)
 
 
-def test_load_resume_round_trips_through_save() -> None:
-    data = repository.load_resume("resume")
-    data["metadata"]["first_name"] = "Ada"
-    repository.save_resume("resume", data)
-    assert repository.load_resume("resume")["metadata"]["first_name"] == "Ada"
+def without_modified(data: bytes) -> bytes:
+    return re.sub(rb"<modified>[^<]*</modified>", b"", data)
+
+
+def test_round_trip_is_byte_stable() -> None:
+    repository.save_document("resume", repository.load_document("resume"))
+    first = repository.read_bytes("resume")
+    revision = repository.save_document("resume", repository.load_document("resume"))
+    second = repository.read_bytes("resume")
+    assert without_modified(first) == without_modified(second)
+    assert re.fullmatch(r"[0-9a-f]{12}", revision)
+    assert revision == repository.revision_of("resume") == document.revision(second)
+    assert second.startswith(b'<?xml version="1.0" encoding="UTF-8"?>\n')
+
+
+def test_save_stamps_modified_and_keeps_created() -> None:
+    root = repository.load_document("resume")
+    assert root.find("meta") is None
+    repository.save_document("resume", root)
+    meta = repository.load_document("resume").find("meta")
+    assert meta.find("created") is None
+    assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", meta.findtext("modified"))
+    assert root.find("meta") is None, "the caller's tree is left alone"
+
+
+def test_save_rejects_invalid_document() -> None:
+    before = repository.read_bytes("resume")
+    root = repository.load_document("resume")
+    header = root.find("header")
+    header.remove(header.find("first_name"))
+    with pytest.raises(document.DocumentError, match="first_name"):
+        repository.save_document("resume", root)
+    assert repository.read_bytes("resume") == before
+
+
+def test_order_is_normalised_on_load() -> None:
+    fs = get_resume_fs()
+    text = fs.readtext("resume.xml")
+    text = text.replace('<ref id="education"/>', '<ref id="gone"/>')
+    fs.writetext("resume.xml", text)
+    root = repository.load_document("resume")
+    order = [ref.get("id") for ref in root.iterfind("layout/order/ref")]
+    assert order == ["summary", "skills", "experience", "education"]
+    assert [s.get("id") for s in document.sections(root)] == order
+
+
+def test_sections_are_written_in_order_sequence() -> None:
+    root = repository.load_document("resume")
+    order = root.find("layout/order")
+    order.insert(0, order[-1])
+    repository.save_document("resume", root)
+    written = repository.load_document("resume")
+    assert [s.get("id") for s in document.sections(written)][0] == "experience"
+
+
+def test_load_model() -> None:
+    assert repository.load_model("resume").header.first_name == "Test"
 
 
 def test_load_missing_version_raises() -> None:
     with pytest.raises(repository.ResumeNotFoundError, match="nope"):
-        repository.load_resume("nope")
+        repository.load_document("nope")
 
 
-def test_load_rejects_non_mapping_document() -> None:
-    from resume_platform.infrastructure.filesystem import get_resume_fs
-
-    get_resume_fs().writetext("broken.yaml", "- just\n- a list\n")
-    with pytest.raises(ValueError, match="must contain a YAML mapping"):
-        repository.load_resume("broken")
+def test_load_rejects_an_invalid_stored_document() -> None:
+    get_resume_fs().writetext("broken.xml", "<resume>")
+    with pytest.raises(ValueError, match="broken.xml"):
+        repository.load_document("broken")
 
 
 @pytest.mark.parametrize(
-    "name", ["", "  ", "resume.yaml", "../etc/passwd", "a/b", ".hidden", "with space"]
+    "name",
+    ["", "  ", "resume.xml", "resume.yaml", "../etc/passwd", "a/b", ".hidden", "a b"],
 )
-def test_invalid_version_names_are_rejected(name: str) -> None:
+def test_version_name_rules(name: str) -> None:
     with pytest.raises(ValueError):
         repository.validate_version_name(name)
 
@@ -104,7 +165,10 @@ def test_valid_version_names(name: str) -> None:
 
 
 def test_find_section_suggests_closest_id() -> None:
-    data = repository.load_resume("resume")
-    with pytest.raises(repository.SectionNotFoundError) as exc_info:
-        repository.find_section(data, "experiance")
-    assert "Did you mean 'experience'?" in str(exc_info.value)
+    root = repository.load_document("resume")
+    assert repository.find_section(root, "skills").tag == "skills"
+    assert repository.section_ids(root)[:2] == ["summary", "education"]
+    with pytest.raises(repository.SectionNotFoundError) as caught:
+        repository.find_section(root, "experiance", version_name="resume")
+    assert "Did you mean 'experience'?" in str(caught.value)
+    assert "in version 'resume'" in str(caught.value)

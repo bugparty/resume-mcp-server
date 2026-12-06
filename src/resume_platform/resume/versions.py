@@ -1,16 +1,19 @@
-"""Creating, copying and deleting resume versions."""
+"""Creating, copying, describing and deleting resume versions."""
 
 from __future__ import annotations
 
 from .repository import (
     BASE_VERSION,
     delete_resume,
-    load_resume,
+    list_versions,
+    load_document,
     load_template,
-    save_resume,
+    save_new,
     validate_version_name,
     version_exists,
 )
+
+DESCRIBED_FIELDS = ("company", "role", "status", "modified")
 
 
 def _require_absent(version_name: str) -> None:
@@ -21,22 +24,38 @@ def _require_absent(version_name: str) -> None:
         )
 
 
+def describe_versions() -> list[dict[str, str | None]]:
+    """Every version with what it was made for and when it last changed."""
+    described = []
+    for name in list_versions():
+        try:
+            root = load_document(name)
+        except (ValueError, FileNotFoundError) as exc:
+            # Listing is how a broken version gets noticed; it must not fail.
+            described.append({"name": name, "invalid": str(exc)})
+            continue
+        meta = {field: root.findtext(f"meta/{field}") for field in DESCRIBED_FIELDS}
+        described.append({"name": name, **meta})
+    return described
+
+
 def create_version(version_name: str) -> str:
     """Create a new version from the standard template."""
     version_name = validate_version_name(version_name)
     _require_absent(version_name)
-    save_resume(version_name, load_template())
+    save_new(version_name, load_template())
     return f"Created resume version '{version_name}' from the standard template."
 
 
 def copy_version(source_version: str, target_version: str) -> str:
+    """Copy a version's content; the copy starts with a fresh meta."""
     source_version = validate_version_name(source_version)
     target_version = validate_version_name(target_version)
     if source_version == target_version:
         raise ValueError("Source and target version names must be different.")
-    data = load_resume(source_version)
+    root = load_document(source_version)
     _require_absent(target_version)
-    save_resume(target_version, data)
+    save_new(target_version, root)
     return f"Copied '{source_version}' to '{target_version}'."
 
 

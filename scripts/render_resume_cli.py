@@ -14,14 +14,14 @@ import tempfile
 from pathlib import Path
 
 from resume_platform.infrastructure.bootstrap import bootstrap
-from resume_platform.publishing import stage_latex_project
-from resume_platform.resume_renderer import compile_tex_remote, render_resume
+from resume_platform.latex_compile import compile_tex_remote
+from resume_platform.publishing import render, stage_latex_project
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("version", help="Resume version name, e.g. 'resume'")
-    parser.add_argument("--data-dir", help="Override the resume YAML directory")
+    parser.add_argument("--data-dir", help="Override the resume data directory")
     parser.add_argument("--tex", type=Path, help="Write the generated LaTeX here")
     parser.add_argument(
         "--pdf", type=Path, help="Compile via the remote service and write the PDF here"
@@ -30,7 +30,10 @@ def main(argv: list[str] | None = None) -> int:
 
     overrides = {"data_dir": args.data_dir} if args.data_dir else {}
     bootstrap(**overrides)
-    latex = render_resume(args.version)
+    rendered = render(args.version)
+    for warning in rendered.warnings:
+        print(f"Warning: {warning}", file=sys.stderr)
+    latex = rendered.latex
 
     if args.tex:
         args.tex.parent.mkdir(parents=True, exist_ok=True)
@@ -38,7 +41,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.pdf:
         with tempfile.TemporaryDirectory() as tmp:
             pdf_path = compile_tex_remote(
-                stage_latex_project(latex, Path(tmp), "awesome-cv")
+                stage_latex_project(latex, Path(tmp), rendered.template)
             )
             args.pdf.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(pdf_path, args.pdf)

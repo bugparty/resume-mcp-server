@@ -14,9 +14,19 @@ except Exception:  # pragma: no cover - dependency guard
 from resume_platform.infrastructure.bootstrap import bootstrap
 from resume_platform.infrastructure.llm_config import get_embedding_model
 from resume_platform.infrastructure.settings import get_settings
-from resume_platform.resume.repository import list_versions, load_resume
+from resume_platform.resume.model import (
+    PRESENT,
+    PartialDate,
+    Record,
+    Resume,
+    Value,
+    plain,
+    record_path,
+)
+from resume_platform.resume.repository import list_versions, load_model
 
 COLLECTION_NAME = "resume_entries"
+INDEXED_TYPES = ("experience", "projects", "volunteering")
 
 
 @dataclass
@@ -36,161 +46,111 @@ def _normalize_text(value: Any) -> str:
     return str(value).strip()
 
 
-def _chunk_id(source: str) -> str:
-    digest = hashlib.sha256(source.encode("utf-8")).hexdigest()
+def _chunk_id(level: str, text: str) -> str:
+    # Ids and positions stay out, so identical content in several versions
+    # merges and an unchanged bullet keeps its embedding.
+    digest = hashlib.sha256(f"{level}\0{text}".encode()).hexdigest()
     return f"chunk_{digest}"
 
 
-def _entry_text(entry: dict[str, Any]) -> str:
-    title = _normalize_text(entry.get("title"))
-    organization = _normalize_text(entry.get("organization"))
-    period = _normalize_text(entry.get("period"))
-    location = _normalize_text(entry.get("location"))
-    bullets = [
-        _normalize_text(bullet)
-        for bullet in (entry.get("bullets") or [])
-        if _normalize_text(bullet)
-    ]
+def _iso(value: Value | None) -> str:
+    if value is PRESENT:
+        return "present"
+    if isinstance(value, PartialDate):
+        parts = [f"{value.year:04d}"]
+        parts += [f"{part:02d}" for part in (value.month, value.day) if part]
+        return "-".join(parts)
+    return ""
 
+
+def _period(record: Record) -> str:
+    dates = (_iso(record.fields.get(name)) for name in ("start", "end"))
+    return " - ".join(date for date in dates if date)
+
+
+def _field(record: Record, *names: str) -> str:
+    return next(
+        (plain(record.fields[name]) for name in names if record.fields.get(name)), ""
+    )
+
+
+def _entry_text(record: Record) -> str:
+    """The entry as labelled plain text, markup removed."""
     lines = [
-        f"Title: {title}",
-        f"Organization: {organization}",
-        f"Period: {period}",
-        f"Location: {location}",
+        f"{name.capitalize()}: {plain(value)}"
+        for name, value in record.fields.items()
+        if name not in ("start", "end", "url") and plain(value)
     ]
-    if bullets:
+    if _period(record):
+        lines.append(f"Dates: {_period(record)}")
+    if record.lists.get("stack"):
+        lines.append("Stack: " + ", ".join(map(plain, record.lists["stack"])))
+    if record.bullets:
         lines.append("Bullets:")
-        lines.extend(f"- {bullet}" for bullet in bullets)
+        lines.extend(f"- {plain(bullet)}" for bullet in record.bullets)
     return "\n".join(lines).strip()
 
 
-def _entry_signature(entry_type: str, entry: dict[str, Any]) -> str:
-    title = _normalize_text(entry.get("title"))
-    organization = _normalize_text(entry.get("organization"))
-    period = _normalize_text(entry.get("period"))
-    location = _normalize_text(entry.get("location"))
-    bullets = [
-        _normalize_text(bullet)
-        for bullet in (entry.get("bullets") or [])
-        if _normalize_text(bullet)
-    ]
-    payload = {
-        "entry_type": entry_type,
-        "title": title,
-        "organization": organization,
-        "period": period,
-        "location": location,
-        "bullets": bullets,
-    }
-    return hashlib.sha256(
-        json.dumps(payload, ensure_ascii=False, sort_keys=True).encode("utf-8")
-    ).hexdigest()
-
-
-def _build_chunks_from_resume(
-    version: str, resume_data: dict[str, Any]
-) -> list[ChunkRecord]:
+def _build_chunks_from_resume(version: str, resume: Resume) -> list[ChunkRecord]:
     chunks: list[ChunkRecord] = []
-    sections = resume_data.get("sections") or []
-
-    for section in sections:
-        section_type = _normalize_text(section.get("type")).lower()
-        if section_type not in {"experience", "projects"}:
+    for section in resume.sections:
+        if section.type not in INDEXED_TYPES:
             continue
-
-        section_id = _normalize_text(section.get("id"))
-        entries = section.get("entries") or []
-
-        for entry_index, entry in enumerate(entries):
-            if not isinstance(entry, dict):
-                continue
-
-            entry_sig = _entry_signature(section_type, entry)
-            entry_text = _entry_text(entry)
-            if entry_text:
-                entry_metadata: dict[str, Any] = {
-                    "entry_type": section_type,
-                    "chunk_level": "entry",
-                    "title": _normalize_text(entry.get("title")),
-                    "organization": _normalize_text(entry.get("organization")),
-                    "period": _normalize_text(entry.get("period")),
-                    "location": _normalize_text(entry.get("location")),
-                    "section_id": section_id,
-                    "entry_index": entry_index,
-                    "bullet_index": -1,
-                    "versions": version,
-                    "entry_sig": entry_sig,
-                }
-                chunks.append(
-                    ChunkRecord(
-                        id=_chunk_id(f"entry::{entry_sig}"),
-                        text=entry_text,
-                        metadata=entry_metadata,
-                    )
-                )
-
-            bullets = entry.get("bullets") or []
-            for bullet_index, bullet in enumerate(bullets):
-                bullet_text = _normalize_text(bullet)
-                if not bullet_text:
+        for record in section.records:
+            path = record_path(section.id, record)
+            metadata = {
+                "entry_type": section.type,
+                "title": _field(record, "position", "name"),
+                "organization": _field(record, "company", "organization"),
+                "period": _period(record),
+                "location": _field(record, "location"),
+                "section_id": section.id,
+                "versions": version,
+            }
+            pieces = [("entry", _entry_text(record), path)]
+            pieces += [
+                ("bullet", plain(bullet).strip(), f"{path}/bullet[{number}]")
+                for number, bullet in enumerate(record.bullets, 1)
+            ]
+            for level, text, location in pieces:
+                if not text:
                     continue
-                bullet_sig_raw = f"bullet::{entry_sig}::{bullet_text}"
-                bullet_id = _chunk_id(bullet_sig_raw)
-                bullet_metadata: dict[str, Any] = {
-                    "entry_type": section_type,
-                    "chunk_level": "bullet",
-                    "title": _normalize_text(entry.get("title")),
-                    "organization": _normalize_text(entry.get("organization")),
-                    "period": _normalize_text(entry.get("period")),
-                    "location": _normalize_text(entry.get("location")),
-                    "section_id": section_id,
-                    "entry_index": entry_index,
-                    "bullet_index": bullet_index,
-                    "versions": version,
-                    "entry_sig": entry_sig,
-                }
+                where = [{"version": version, "path": location}]
                 chunks.append(
                     ChunkRecord(
-                        id=bullet_id,
-                        text=bullet_text,
-                        metadata=bullet_metadata,
+                        id=_chunk_id(level, text),
+                        text=text,
+                        metadata={
+                            **metadata,
+                            "chunk_level": level,
+                            "locations": json.dumps(where),
+                        },
                     )
                 )
-
     return chunks
 
 
 def _merge_chunks(chunks: list[ChunkRecord]) -> list[ChunkRecord]:
+    """One chunk per distinct text, listing every place that holds it."""
     merged: dict[str, ChunkRecord] = {}
-    version_sets: dict[str, set[str]] = {}
-
+    versions: dict[str, set[str]] = {}
+    locations: dict[str, dict[tuple[str, str], None]] = {}
     for chunk in chunks:
-        if chunk.id not in merged:
-            merged[chunk.id] = chunk
-            versions = {
-                v.strip()
-                for v in chunk.metadata.get("versions", "").split(",")
-                if v.strip()
-            }
-            version_sets[chunk.id] = versions
-            continue
-
-        existing = merged[chunk.id]
-        if existing.text != chunk.text:
-            continue
-
-        current_versions = version_sets[chunk.id]
-        new_versions = {
-            v.strip()
-            for v in chunk.metadata.get("versions", "").split(",")
-            if v.strip()
-        }
-        current_versions.update(new_versions)
-
+        merged.setdefault(chunk.id, chunk)
+        versions.setdefault(chunk.id, set()).update(
+            _split_versions(chunk.metadata["versions"])
+        )
+        locations.setdefault(chunk.id, {}).update(
+            dict.fromkeys(
+                (place["version"], place["path"])
+                for place in json.loads(chunk.metadata["locations"])
+            )
+        )
     for chunk_id, chunk in merged.items():
-        versions = sorted(version_sets.get(chunk_id, set()))
-        chunk.metadata["versions"] = ",".join(versions)
-
+        chunk.metadata["versions"] = ",".join(sorted(versions[chunk_id]))
+        chunk.metadata["locations"] = json.dumps(
+            [{"version": v, "path": p} for v, p in locations[chunk_id]]
+        )
     return list(merged.values())
 
 
@@ -315,11 +275,8 @@ def _build_search_result_item(
         "text": document,
         "preview": document[:240],
         "source": source,
-        "indices": {
-            "entry_index": metadata.get("entry_index"),
-            "bullet_index": metadata.get("bullet_index"),
-        },
-        "metadata": metadata,
+        "locations": json.loads(metadata.get("locations") or "[]"),
+        "metadata": {k: v for k, v in metadata.items() if k != "locations"},
     }
 
 
@@ -388,8 +345,7 @@ def build_index(force_rebuild: bool = False) -> dict[str, Any]:
     all_chunks: list[ChunkRecord] = []
     versions = list_versions()
     for version in versions:
-        resume_data = load_resume(version)
-        all_chunks.extend(_build_chunks_from_resume(version, resume_data))
+        all_chunks.extend(_build_chunks_from_resume(version, load_model(version)))
 
     merged_chunks = _merge_chunks(all_chunks)
 
@@ -531,8 +487,9 @@ def search_entries(
     normalized_type = _normalize_text(entry_type).lower()
     if normalized_type in {"all", "both", ""}:
         normalized_type = ""
-    if normalized_type and normalized_type not in {"experience", "projects"}:
-        raise ValueError("entry_type must be one of: experience, projects, all.")
+    if normalized_type and normalized_type not in INDEXED_TYPES:
+        allowed = ", ".join(INDEXED_TYPES)
+        raise ValueError(f"entry_type must be one of: {allowed}, all.")
 
     ensure_state = ensure_index_ready()
 

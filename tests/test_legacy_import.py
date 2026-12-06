@@ -11,7 +11,7 @@ import yaml
 from resume_platform import legacy_import
 from resume_platform.resume import document, ids
 
-FIXTURE_DATA = Path(__file__).parent / "fixtures" / "test_data"
+LEGACY = Path(__file__).parent / "fixtures" / "legacy_yaml"
 FIXTURES = ["resume", "resume_tesla_ml_performance_intern"]
 
 
@@ -151,7 +151,7 @@ def test_markdown_inline(markdown, xml) -> None:
 
 @pytest.mark.parametrize("name", FIXTURES)
 def test_converts_fixtures(name) -> None:
-    path = FIXTURE_DATA / "resumes" / f"{name}.yaml"
+    path = LEGACY / f"{name}.yaml"
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
     data["style"] = {"section_order": ["skills"], "section_disabled": {"summary": True}}
     result = legacy_import.convert(data, name)

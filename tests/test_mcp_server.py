@@ -29,25 +29,6 @@ EXPECTED_TOOLS: dict[str, tuple[set[str], set[str], bool]] = {
     "delete_resume_version": ({"version_name"}, set(), False),
     "load_complete_resume": ({"version_name"}, set(), True),
     "list_resume_sections": ({"version_name"}, set(), True),
-    "read_resume_text": ({"version_name"}, {"section_id"}, True),
-    "replace_resume_text": (
-        {"version_name", "old_text", "new_text"},
-        {"section_id"},
-        False,
-    ),
-    "insert_resume_text": (
-        {"version_name", "new_text", "position"},
-        {"anchor_text", "section_id"},
-        False,
-    ),
-    "delete_resume_text": ({"version_name", "old_text"}, {"section_id"}, False),
-    "replace_resume_section": (
-        {"version_name", "section_id", "new_content"},
-        set(),
-        False,
-    ),
-    "get_resume_layout": ({"version_name"}, set(), True),
-    "set_resume_layout": ({"version_name"}, {"order", "hidden"}, False),
     "build_vector_index": (set(), {"force_rebuild"}, False),
     "search_resume_entries": (
         {"query"},
@@ -57,7 +38,7 @@ EXPECTED_TOOLS: dict[str, tuple[set[str], set[str], bool]] = {
     "get_vector_index_status": (set(), set(), True),
     "export_resume": ({"version_name", "format"}, set(), False),
     "preview_resume": ({"version_name"}, set(), True),
-    "get_resume_yaml_format": (set(), set(), True),
+    "get_resume_format": (set(), set(), True),
     "diagnose_filesystems": (set(), set(), True),
 }
 
@@ -117,10 +98,10 @@ def test_parameters_are_documented_and_enums_exposed() -> None:
             return await client.list_tools()
 
     tools = {tool.name: tool for tool in run(list_tools())}
-    insert = tools["insert_resume_text"].inputSchema["properties"]
-    assert insert["position"]["enum"] == ["start", "end", "before", "after"]
-    assert "description" in insert["version_name"]
-    assert "description" in insert["section_id"]
+    export = tools["export_resume"].inputSchema["properties"]
+    assert export["format"]["enum"] == ["pdf", "overleaf", "xml"]
+    assert "description" in export["version_name"]
+    assert "description" in export["format"]
 
 
 def test_destructive_tools_are_flagged() -> None:
@@ -136,17 +117,24 @@ def test_destructive_tools_are_flagged() -> None:
 # --- versions -----------------------------------------------------------------
 
 
+def version_names() -> list[str]:
+    return [item["name"] for item in call("list_resume_versions")["versions"]]
+
+
 def test_version_lifecycle() -> None:
-    assert "resume" in call("list_resume_versions")["versions"]
+    assert "resume" in version_names()
 
     call("copy_resume_version", source_version="resume", target_version="google")
     call("create_resume_version", version_name="blank")
-    versions = call("list_resume_versions")
-    assert {"google", "blank"} <= set(versions["versions"])
-    assert versions["total"] == len(versions["versions"])
+    listed = call("list_resume_versions")
+    assert listed["total"] == len(listed["versions"])
+    copy = next(item for item in listed["versions"] if item["name"] == "google")
+    assert set(copy) == {"name", "company", "role", "status", "modified"}
+    assert copy["modified"]
+    assert "blank" in version_names()
 
     call("delete_resume_version", version_name="google")
-    assert "google" not in call("list_resume_versions")["versions"]
+    assert "google" not in version_names()
 
 
 def test_version_errors_are_tool_errors() -> None:
@@ -156,11 +144,11 @@ def test_version_errors_are_tool_errors() -> None:
     assert "already exists" in call_error(
         "create_resume_version", version_name="resume"
     )
-    assert ".yaml" in call_error("load_complete_resume", version_name="resume.yaml")
+    assert ".xml" in call_error("load_complete_resume", version_name="resume.xml")
     assert "not found" in call_error("load_complete_resume", version_name="missing")
 
 
-# --- reading & editing --------------------------------------------------------
+# --- reading ------------------------------------------------------------------
 
 
 def test_reading_tools() -> None:
@@ -169,136 +157,24 @@ def test_reading_tools() -> None:
     assert "## Summary" in markdown
 
     sections = call("list_resume_sections", version_name="resume")
-    assert sections["sections"][0]["id"] == "header"
+    assert sections["sections"][0] == {
+        "id": "summary",
+        "type": "summary",
+        "title": "Summary",
+        "hidden": False,
+        "records": 2,
+    }
     assert sections["total"] == len(sections["sections"])
 
-    whole = call("read_resume_text", version_name="resume")
-    assert "## Header" in whole and "## Summary" in whole
-    one = call("read_resume_text", version_name="resume", section_id="summary")
-    assert "## Summary" in one and "## Header" not in one
 
+def test_server_refuses_unmigrated_storage() -> None:
+    from resume_platform.infrastructure.filesystem import get_resume_fs
 
-def test_section_typo_suggests_fix() -> None:
-    error = call_error("read_resume_text", version_name="resume", section_id="sumary")
-    assert "Did you mean 'summary'?" in error
-
-
-def test_text_editing_round_trip() -> None:
-    call("copy_resume_version", source_version="resume", target_version="edit")
-    summary = call("read_resume_text", version_name="edit", section_id="summary")
-    first_bullet = next(line for line in summary.splitlines() if line.startswith("- "))
-
-    call(
-        "replace_resume_text",
-        version_name="edit",
-        section_id="summary",
-        old_text=first_bullet,
-        new_text="- Replaced over MCP",
-    )
-    call(
-        "insert_resume_text",
-        version_name="edit",
-        section_id="summary",
-        new_text="\n- Inserted at end",
-        position="end",
-    )
-    call(
-        "insert_resume_text",
-        version_name="edit",
-        section_id="summary",
-        new_text="- Before anchor\n",
-        position="before",
-        anchor_text="- Replaced over MCP",
-    )
-    call(
-        "delete_resume_text",
-        version_name="edit",
-        section_id="summary",
-        old_text="\n- Inserted at end",
-    )
-
-    summary = call("read_resume_text", version_name="edit", section_id="summary")
-    assert "- Before anchor\n- Replaced over MCP" in summary
-    assert "Inserted at end" not in summary
-    assert first_bullet not in summary
-
-
-def test_whole_resume_text_edit() -> None:
-    call(
-        "replace_resume_text",
-        version_name="resume",
-        old_text="## Header",
-        new_text="## Header\nwebsite: example.dev",
-    )
-    header = call("read_resume_text", version_name="resume", section_id="header")
-    assert "website: example.dev" in header
-
-
-def test_editing_errors() -> None:
-    assert "was not found" in call_error(
-        "replace_resume_text", version_name="resume", old_text="zzz", new_text="y"
-    )
-    assert "requires `anchor_text`" in call_error(
-        "insert_resume_text", version_name="resume", new_text="x", position="after"
-    )
-    # Invalid enum values are rejected by schema validation before the tool runs.
-    call_error(
-        "insert_resume_text", version_name="resume", new_text="x", position="middle"
-    )
-
-
-def test_replace_resume_section() -> None:
-    message = call(
-        "replace_resume_section",
-        version_name="resume",
-        section_id="summary",
-        new_content="## Summary\n- Rewritten via MCP",
-    )
-    assert "Updated resume/summary" in message
-    assert "Rewritten via MCP" in call(
-        "read_resume_text", version_name="resume", section_id="summary"
-    )
-
-    error = call_error(
-        "replace_resume_section",
-        version_name="resume",
-        section_id="summary",
-        new_content="## Summary\n- a\n\n## Skills\n- Python: x",
-    )
-    assert "only one section at a time" in error
-
-
-def test_replace_header_section_keeps_omitted_keys() -> None:
-    call(
-        "replace_resume_section",
-        version_name="resume",
-        section_id="header",
-        new_content="## Header\nposition: Staff Engineer",
-    )
-    header = call("read_resume_text", version_name="resume", section_id="header")
-    assert "position: Staff Engineer" in header
-    assert "first_name:" in header
-
-
-# --- layout -------------------------------------------------------------------
-
-
-def test_layout_tools() -> None:
-    assert call("get_resume_layout", version_name="resume") == {
-        "version_name": "resume",
-        "section_order": [],
-        "section_disabled": {},
-    }
-    updated = call(
-        "set_resume_layout",
-        version_name="resume",
-        order=["skills"],
-        hidden=["summary"],
-    )
-    assert updated["section_order"] == ["skills"]
-    assert updated["section_disabled"] == {"summary": True}
-    assert "## Summary" not in call("load_complete_resume", version_name="resume")
-    assert call("get_resume_layout", version_name="resume") == updated
+    get_resume_fs().writetext("old.yaml", "metadata: {}\n")
+    with pytest.raises(RuntimeError, match="old.yaml.*migrate_yaml_to_xml"):
+        server.start_runtime()
+    with pytest.raises(RuntimeError, match="old.yaml"):
+        server.create_http_app()
 
 
 # --- index invalidation -------------------------------------------------------
@@ -309,15 +185,15 @@ def test_write_tools_mark_vector_index_stale(monkeypatch) -> None:
     monkeypatch.setattr(server, "mark_index_stale", reasons.append)
 
     call("list_resume_versions")
-    call("read_resume_text", version_name="resume")
+    call("list_resume_sections", version_name="resume")
     assert reasons == []
 
     call("copy_resume_version", source_version="resume", target_version="x")
-    call("set_resume_layout", version_name="x", order=["skills"])
-    assert reasons == ["copy_resume_version", "set_resume_layout"]
+    call("delete_resume_version", version_name="x")
+    assert reasons == ["copy_resume_version", "delete_resume_version"]
 
     call_error("delete_resume_version", version_name="resume")
-    assert reasons == ["copy_resume_version", "set_resume_layout"]
+    assert reasons == ["copy_resume_version", "delete_resume_version"]
 
 
 def test_search_tools_delegate_to_vector_search(monkeypatch) -> None:
@@ -367,9 +243,9 @@ def test_export_resume_delegates_to_publishing(monkeypatch) -> None:
 
 
 def test_help_and_diagnostics() -> None:
-    doc = call("get_resume_yaml_format")
-    assert "Schema file not found" not in doc
-    assert '"$schema"' in doc or '"properties"' in doc
+    doc = call("get_resume_format")
+    assert "<xs:schema" in doc
+    assert '<experience id="experience"' in doc
 
     assert "version_name" in call("call_me_at_the_first_time_when_you_are_chatgpt")
 
@@ -383,13 +259,13 @@ def test_prompt_and_resources() -> None:
     async def go():
         async with Client(server.mcp) as client:
             prompt = await client.get_prompt("resume_agent_prompt")
-            resume = await client.read_resource("data://resumes/resume.yaml")
+            resume = await client.read_resource("data://resumes/resume.xml")
             jd = await client.read_resource("data://jd/tesla.txt")
             return prompt, resume, jd
 
     prompt, resume, jd = run(go())
     assert "version_name" in prompt.messages[0].content.text
-    assert resume[0].text.lstrip().startswith(("source:", "metadata:"))
+    assert resume[0].text.startswith('<?xml version="1.0" encoding="UTF-8"?>')
     assert jd[0].text
 
 
@@ -397,9 +273,9 @@ def test_prompt_and_resources() -> None:
     "uri,message",
     [
         # Clients normalise "..", so the read stays inside the resume store.
-        ("data://resumes/../resume_template.yaml", "File not found"),
+        ("data://resumes/../resume_template.xml", "File not found"),
         # An encoded separator survives normalisation and hits our guard.
-        ("data://resumes/..%2Fsecret.yaml", "Parent directory references"),
+        ("data://resumes/..%2Fsecret.xml", "Parent directory references"),
         ("data://etc/passwd", "Path must start with"),
     ],
 )

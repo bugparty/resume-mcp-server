@@ -9,8 +9,10 @@ from __future__ import annotations
 
 import copy
 import datetime
+import hashlib
 import re
 import threading
+from collections.abc import Callable
 from functools import lru_cache
 
 from lxml import etree
@@ -181,12 +183,53 @@ def validate(root: etree._Element) -> None:
     _check_dates(root)
 
 
-def parse(text: str | bytes) -> etree._Element:
-    """Parse and validate a whole resume document."""
+def parse(
+    text: str | bytes, repair: Callable[[etree._Element], object] | None = None
+) -> etree._Element:
+    """Parse and validate a whole resume document, after ``repair`` if given."""
     root = _read(_encode(text))
     _collapse(root)
+    if repair:
+        repair(root)
     validate(root)
     return root
+
+
+def arrange(root: etree._Element) -> None:
+    """Move the section elements into the sequence ``layout/order`` gives."""
+    by_id = {section.get("id"): section for section in sections(root)}
+    for ref in root.iterfind("layout/order/ref"):
+        section = by_id.pop(ref.get("id"), None)
+        if section is not None:
+            root.append(section)
+
+
+def sync_order(root: etree._Element) -> tuple[list[str], list[str]]:
+    """Make ``layout/order`` name exactly the sections present, and arrange them.
+
+    Refs to sections that do not exist are dropped and unlisted sections are
+    appended; both lists of ids are returned.
+    """
+    order = root.find("layout/order")
+    if order is None:
+        return [], []  # validation reports the missing element
+    present = [section.get("id") for section in sections(root)]
+    dropped = []
+    for ref in order.findall("ref"):
+        if ref.get("id") not in present:
+            dropped.append(ref.get("id"))
+            order.remove(ref)
+    listed = {ref.get("id") for ref in order.findall("ref")}
+    appended = [name for name in present if name and name not in listed]
+    for name in appended:
+        etree.SubElement(order, "ref", id=name)
+    arrange(root)
+    return appended, dropped
+
+
+def revision(data: bytes) -> str:
+    """Identifies one stored state of a document."""
+    return hashlib.sha256(data).hexdigest()[:12]
 
 
 def parse_fragment(text: str) -> list[etree._Element]:
