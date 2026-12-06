@@ -81,7 +81,7 @@ def test_apply_converts_and_archives(migrate, legacy_storage, capsys) -> None:
 def test_existing_xml_is_never_overwritten(migrate, legacy_storage, capsys) -> None:
     legacy_storage.writetext("resume.xml", "<hand-written/>")
 
-    assert migrate.main(["--apply", "--only", "resume"]) == 0
+    assert migrate.main(["--apply", "--only", "resume"]) == 1
 
     report = capsys.readouterr().out
     assert "resume: skipped" in report and "already migrated" in report

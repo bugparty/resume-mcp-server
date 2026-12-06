@@ -426,3 +426,17 @@ def test_unquoted_decimal_period_is_refused() -> None:
 def test_malformed_values_never_crash(style) -> None:
     assert problems({**legacy(job()), "style": style})
     assert problems(legacy({**job(), "type": ["x"]}))
+
+
+def test_spoken_languages_are_not_programming_languages() -> None:
+    spoken = {"category": "Languages", "items": ["English (fluent)", "中文"]}
+    code = {"category": "Programming Languages", "items": ["Go"]}
+    root, _ = converted(
+        legacy(
+            {"type": "skills", "id": "skills", "title": "S", "groups": [spoken, code]}
+        )
+    )
+    assert [(g.tag, g.get("category")) for g in root.find("skills")] == [
+        ("group", "Languages"),
+        ("programming_languages", None),
+    ]

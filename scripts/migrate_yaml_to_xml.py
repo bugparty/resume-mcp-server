@@ -7,7 +7,8 @@
 The storage is the one the server uses (RESUME_DATA_DIR / RESUME_FS_URL). A
 version is converted only if nothing in it would be lost; --apply writes the
 XML and moves the YAML to archive/yaml-<date>/. Nothing is deleted and an
-existing XML version is never overwritten. Exits 1 if any version is blocked.
+existing XML version is never overwritten. Exits 1 if any YAML version is
+blocked or left beside its XML, since the server would refuse to start.
 """
 
 from __future__ import annotations
@@ -54,11 +55,12 @@ def _report(name: str, status: str, details: list[str]) -> None:
 
 
 def _migrate(name: str, data: bytes, apply: bool, date: str) -> bool:
-    """Report on one version, converting it if asked. False if it is blocked."""
+    """Report on one version, converting it if asked. False if its YAML stays
+    in the way of the server."""
     if name in repository.list_versions():
         note = f"{name}.xml already migrated; {name}.yaml was left where it is"
-        _report(name, "skipped", [note])
-        return True
+        _report(name, "skipped", [note, "compare them and move one away by hand"])
+        return False
     root, details = _check(name, data)
     if root is None:
         _report(name, "blocked", details)

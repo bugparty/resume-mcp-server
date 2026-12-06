@@ -91,7 +91,9 @@ def test_round_trip_is_byte_stable() -> None:
     second = repository.read_bytes("resume")
     assert without_modified(first) == without_modified(second)
     assert re.fullmatch(r"[0-9a-f]{12}", revision)
-    assert revision == repository.revision_of("resume") == document.revision(second)
+    assert (
+        revision == repository.load_snapshot("resume")[1] == document.revision(second)
+    )
     assert second.startswith(b'<?xml version="1.0" encoding="UTF-8"?>\n')
 
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import re
 import threading
 
@@ -9,7 +10,7 @@ import pytest
 
 from resume_platform.infrastructure.filesystem import get_resume_fs
 from resume_platform.paths import EXAMPLE_RESUME_PATH
-from resume_platform.resume import editing, repository, views
+from resume_platform.resume import editing, repository, versions, views
 
 ENTRY = "experience/entry[@id='ci']"
 FIRST = "Built modular resume tooling with configurable data directories."
@@ -17,6 +18,10 @@ FIRST = "Built modular resume tooling with configurable data directories."
 
 def stored(version: str = "resume") -> bytes:
     return repository.read_bytes(version)
+
+
+def now(version: str = "resume") -> str:
+    return repository.load_snapshot(version)[1]
 
 
 def read(path: str = "", version: str = "resume", **kwargs) -> str:
@@ -43,9 +48,7 @@ def example():
 def test_read_element_and_whole_resume() -> None:
     assert read(f"{ENTRY}/bullet[1]") == f"<bullet>{FIRST}</bullet>"
     assert read().startswith('<resume lang="en">')
-    assert editing.read("resume").startswith(
-        f"<!-- revision: {repository.revision_of('resume')} -->"
-    )
+    assert editing.read("resume").startswith(f"<!-- revision: {now()} -->")
 
 
 @pytest.mark.parametrize("path", ["", "meta", "meta/jd"])
@@ -74,7 +77,7 @@ def test_insert_bullet_returns_compact_result() -> None:
         "ok": True,
         "version": "resume",
         "op": "insert_after",
-        "revision": repository.revision_of("resume"),
+        "revision": now(),
         "warnings": [],
         "change": "insert",
         "section": "experience",
@@ -220,6 +223,7 @@ def test_replacing_a_record_without_id_keeps_its_id() -> None:
         ENTRY,
         "<entry><position>New title</position><company>Open Source Project</company>"
         "<start>2023</start></entry>",
+        revision=now(),
     )
     assert result["warnings"] == []
     assert "<position>New title</position>" in read(ENTRY)
@@ -248,7 +252,7 @@ def test_whole_resume_replace_reports_changes_list() -> None:
     text = read().replace("Test</first_name>", "Ada</first_name>")
     text = text.replace(FIRST, "Rewritten.")
 
-    result = edit("replace", "", text)
+    result = edit("replace", "", text, revision=now())
 
     assert [c["location"] for c in result["changes"]] == [
         "header/first_name",
@@ -270,7 +274,7 @@ def test_long_bullet_and_no_change_warnings() -> None:
         "ok": True,
         "version": "resume",
         "op": "replace",
-        "revision": repository.revision_of("resume"),
+        "revision": now(),
         "warnings": ["no effective change"],
     }
     assert stored() == before
@@ -280,7 +284,7 @@ def test_long_bullet_and_no_change_warnings() -> None:
 
 
 def test_stale_revision_is_refused() -> None:
-    old = repository.revision_of("resume")
+    old = now()
     first = edit("replace", "header/email", "<email>a@b.c</email>", revision=old)
     before = stored()
 
@@ -347,7 +351,7 @@ def test_invalid_results_are_not_saved(op, path, xml, message) -> None:
         edit("delete", path)
     before = stored()
     with pytest.raises(ValueError, match=message):
-        edit(op, path, xml)
+        edit(op, path, xml, revision=now())
     assert stored() == before
 
 
@@ -374,7 +378,7 @@ def jd(version: str) -> str | None:
     ],
 )
 def test_replacing_meta_keeps_jd_and_timestamps(example, meta) -> None:
-    result = editing.edit(example, "replace", "meta", meta)
+    result = editing.edit(example, "replace", "meta", meta, revision=now(example))
 
     assert jd(example) == "Full job description text."
     stored_meta = repository.load_document(example).find("meta")
@@ -398,7 +402,7 @@ def test_jd_changes_only_when_asked(example) -> None:
 def test_whole_resume_round_trip_changes_nothing(example) -> None:
     editing.edit(example, "replace", "header/email", "<email>a@b.c</email>")
     body = read("", example)
-    result = editing.edit(example, "replace", "", body)
+    result = editing.edit(example, "replace", "", body, revision=now(example))
     assert result["warnings"] == ["no effective change"]
     assert jd(example) == "Full job description text."
 
@@ -435,3 +439,58 @@ def test_empty_revision_means_none() -> None:
     result = edit("replace", "header/email", "<email>a@b.c</email>", revision="")
     assert result["ok"] is True
     assert editing.replace_text("resume", "a@b.c", "d@e.f", revision="")["ok"] is True
+
+
+# --- gaps found in review -----------------------------------------------------
+
+
+@pytest.mark.parametrize("path", ["", "summary", ENTRY, "header"])
+def test_replacing_a_container_needs_a_revision(path) -> None:
+    body = read(path)
+    before = stored()
+    with pytest.raises(ValueError, match="revision"):
+        editing.edit("resume", "replace", path, body)
+    assert stored() == before
+    result = editing.edit("resume", "replace", path, body, revision=now())
+    assert result["ok"] is True
+
+
+def test_whole_replace_accepts_an_xml_declaration() -> None:
+    text = '<?xml version="1.0" encoding="UTF-8"?>\n' + read()
+    result = edit("replace", "", text, revision=now())
+    assert result["warnings"] == ["no effective change"]
+
+
+def test_not_found_hint_covers_greater_than() -> None:
+    with pytest.raises(ValueError, match="&gt;"):
+        editing.replace_text("resume", "p99 > 50ms", "x")
+
+
+def test_validation_errors_name_the_element() -> None:
+    with pytest.raises(ValueError, match=r"line \d+.*in experience/entry.*bulet"):
+        edit("append", ENTRY, "<bulet>typo</bulet>")
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        lambda: versions.delete_version("other"),
+        lambda: versions.copy_version("resume", "other"),
+        lambda: versions.create_version("other"),
+    ],
+)
+def test_version_changes_wait_for_the_version_lock(change) -> None:
+    done = threading.Event()
+
+    def run() -> None:
+        with contextlib.suppress(ValueError):  # the target exists already
+            change()
+        done.set()
+
+    versions.copy_version("resume", "other")
+    with repository.version_lock("other"):
+        thread = threading.Thread(target=run)
+        thread.start()
+        assert not done.wait(0.2)
+    thread.join(5)
+    assert done.is_set()

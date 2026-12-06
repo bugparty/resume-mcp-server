@@ -43,7 +43,8 @@ as `resume` or `resume_google_swe`, without `.xml`):
    order and visibility of sections are `layout/order` and the `hidden`
    attribute of a section. Results show only the change: do not re-read the
    section to check it. Pass the `revision` you last saw to avoid overwriting
-   someone else's edit, and leave `id` off new records.
+   someone else's edit (replacing a whole section, record or resume requires
+   it), and leave `id` off new records.
 4. `search_resume_entries` finds relevant experience and projects across all
    versions (run `build_vector_index` if `get_vector_index_status` says it is
    stale).

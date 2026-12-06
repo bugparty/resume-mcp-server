@@ -105,7 +105,7 @@ neighbour on each side; a `changes` list if there are several), the new
 | `path` | string | yes | The element to act on; it must match exactly one. Empty means the whole resume (replace or append). |
 | `xml` | string \| null | no | The element(s) to write; not for delete or move. (default `None`) |
 | `to` | string \| null | no | move only: path of the sibling to move in front of; omit to move to the end. (default `None`) |
-| `revision` | string \| null | no | The revision you read; if the resume has changed since, nothing is edited. (default `None`) |
+| `revision` | string \| null | no | The revision you read; if the resume has changed since, nothing is edited. Required to replace an element that holds other elements. (default `None`) |
 
 ### `replace_resume_text`
 
@@ -120,7 +120,7 @@ same compact result as edit_resume.
 | `old_text` | string | yes | Exact snippet of the XML; must match exactly once. |
 | `new_text` | string | yes | Replacement; empty deletes. |
 | `path` | string | no | Element to search in; empty for the whole resume. Give it for old_text spanning lines, copied from a read of that element. (default ``) |
-| `revision` | string \| null | no | The revision you read; if the resume has changed since, nothing is edited. (default `None`) |
+| `revision` | string \| null | no | The revision you read; if the resume has changed since, nothing is edited. Required to replace an element that holds other elements. (default `None`) |
 
 ## Semantic search
 

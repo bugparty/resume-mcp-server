@@ -248,3 +248,20 @@ def test_interests_start_below_the_section_rule() -> None:
     latex = latex_renderer.render(load()).latex
     assert "Interests" not in latex.split(r"\begin{cvparagraph}")[1]
     assert f"{section_title('Interests')}}}\n\n\\begin{{cvparagraph}}" in latex
+
+
+def test_tilde_survives_in_header_link_targets() -> None:
+    header = (
+        "<email>a~b@c.d</email><url>http://x.edu/~jdoe</url>"
+        '<profile network="linkedin" username="j~d"/>'
+    )
+    latex = build("", "", header).latex
+    assert r"\email{a\string~b@c.d}" in latex
+    assert r"\homepage{x.edu/\string~jdoe}" in latex
+    assert r"\linkedin{j\string~d}" in latex
+
+
+def test_empty_sections_are_warned_about() -> None:
+    resume = build('<experience id="experience" title="W"/>', "experience")
+    warnings = resume.warnings
+    assert any("empty section experience" in warning for warning in warnings)

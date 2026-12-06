@@ -11,6 +11,7 @@ import copy
 import datetime
 import logging
 import re
+import threading
 from pathlib import PurePosixPath
 
 from fs.errors import FSError
@@ -32,8 +33,18 @@ MIGRATION_SCRIPT = "scripts/migrate_yaml_to_xml.py"
 _VERSION_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.\-]*$")
 
 
+_locks: dict[str, threading.Lock] = {}
+_locks_guard = threading.Lock()
+
+
 class ResumeNotFoundError(FileNotFoundError):
     """The requested resume version does not exist."""
+
+
+def version_lock(version_name: str) -> threading.Lock:
+    """Held while a version is read and then changed, so changes take turns."""
+    with _locks_guard:
+        return _locks.setdefault(version_name, threading.Lock())
 
 
 def validate_version_name(version_name: str) -> str:
@@ -136,10 +147,6 @@ def read_bytes(version_name: str) -> bytes:
     if not resume_fs.exists(filename):
         raise ResumeNotFoundError(f"Resume version not found: {version_name}")
     return resume_fs.readbytes(filename)
-
-
-def revision_of(version_name: str) -> str:
-    return document.revision(read_bytes(version_name))
 
 
 def _parse(data: bytes, source: str) -> etree._Element:

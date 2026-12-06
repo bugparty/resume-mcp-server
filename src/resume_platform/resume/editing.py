@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import copy
 import re
-import threading
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Literal, get_args
@@ -28,14 +27,8 @@ EditOp = Literal["replace", "insert_before", "insert_after", "append", "delete",
 LONG_BULLET = 220
 SERVER_META = ("created", "modified")
 
-_REVISION_COMMENT = re.compile(r"\A\s*<!--\s*revision:[^>]*-->")
-_locks: dict[str, threading.Lock] = {}
-_locks_guard = threading.Lock()
-
-
-def _lock_for(version_name: str) -> threading.Lock:
-    with _locks_guard:
-        return _locks.setdefault(version_name, threading.Lock())
+#: What may precede the elements in text copied from a read or an export.
+_PREAMBLE = re.compile(r"\A(?:\s|<\?xml\s[^>]*\?>|<!--\s*revision:[^>]*-->)*")
 
 
 def _without_jd(element: etree._Element) -> etree._Element:
@@ -53,6 +46,11 @@ def _show(element: etree._Element) -> str:
     return document.serialize(_without_jd(element))
 
 
+def redacted(data: bytes) -> str:
+    """A stored document as clients see it: without the job description."""
+    return document.serialize(_without_jd(document.parse(data)), declaration=True)
+
+
 def read(version_name: str, path: str = "", include_jd: bool = False) -> str:
     """The XML of one element, preceded by the revision it was read at."""
     root, revision = repository.load_snapshot(version_name)
@@ -65,7 +63,7 @@ def read(version_name: str, path: str = "", include_jd: bool = False) -> str:
 
 
 def _fragments(xml: str) -> list[etree._Element]:
-    return document.parse_fragment(_REVISION_COMMENT.sub("", xml))
+    return document.parse_fragment(_PREAMBLE.sub("", xml))
 
 
 def _single(elements: list[etree._Element], tag: str) -> etree._Element:
@@ -225,6 +223,24 @@ def _long_bullets(stored: etree._Element, saved: etree._Element) -> list[str]:
     return warnings
 
 
+def _validated(work: etree._Element) -> etree._Element:
+    """The document as it would be stored, or an error naming the element."""
+    text = document.serialize(work)
+    try:
+        return document.parse(text)
+    except document.DocumentError as exc:
+        # The line is one of the whole document, which the client never sent.
+        at_line = (
+            element
+            for element in etree.fromstring(text).iter()
+            if element.sourceline == exc.line
+        )
+        element = next(at_line, None) if exc.line else None
+        if element is None:
+            raise
+        raise ValueError(f"{exc} (in {path_of(element) or 'the resume'})") from exc
+
+
 # --- the write pipeline --------------------------------------------------------
 
 
@@ -267,7 +283,7 @@ def _commit(
     apply: Callable[[etree._Element], _Applied],
 ) -> dict[str, Any]:
     version_name = repository.validate_version_name(version_name)
-    with _lock_for(version_name):
+    with repository.version_lock(version_name):
         stored, current = repository.load_snapshot(version_name)
         if revision and revision != current:  # "" is how some clients omit it
             raise ValueError(
@@ -283,8 +299,8 @@ def _commit(
         _check_template(work)
         document.arrange(work)
         location = "" if applied.moved is None else path_of(applied.moved)
-        # Reparsing validates exactly what would be stored, with its lines.
-        work = document.parse(document.serialize(work))
+        # Reparsing validates exactly what would be stored.
+        work = _validated(work)
 
         result: dict[str, Any] = {"ok": True, "version": version_name, "op": op}
         found = changes.diff(stored, work, _show)
@@ -325,6 +341,12 @@ def edit(
         if target is root and op not in ("replace", "append"):
             raise ValueError(f"Cannot {op} the whole resume; name an element.")
         if op == "replace":
+            blocks = any(child.tag not in document.INLINE_TAGS for child in target)
+            if blocks and not revision:
+                raise ValueError(
+                    f"Replacing all of '{path or 'the resume'}' needs `revision` "
+                    "from your last read, so that newer changes are not lost."
+                )
             return _Applied(
                 _replace(root, target, _single(_fragments(xml), target.tag))
             )
@@ -363,7 +385,9 @@ def replace_text(
         if count == 0:
             message = f"`old_text` was not found in '{path or 'the resume'}'."
             if any(char in old_text for char in "&<>"):
-                message += " It must match the XML, where & is &amp; and < is &lt;."
+                message += (
+                    " It must match the XML, where & is &amp;, < is &lt; and > is &gt;."
+                )
             raise ValueError(message)
         if count > 1:
             raise ValueError(

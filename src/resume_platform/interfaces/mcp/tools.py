@@ -47,7 +47,8 @@ Revision = Annotated[
     str | None,
     Field(
         description="The revision you read; if the resume has changed since, "
-        "nothing is edited."
+        "nothing is edited. Required to replace an element that holds other "
+        "elements."
     ),
 ]
 

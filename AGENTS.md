@@ -16,7 +16,7 @@
 - `docs/golden-principles.md` lists the 10 rules that keep the codebase from drifting (dependency direction, repository-only persistence, raise-don't-return errors, thin MCP tools, no import side effects, no `parents[N]`, network-only fakes, no duplicate logic, docs match reality, delete unused code). Most are enforced by `tests/test_structure.py`; read it before larger changes.
 
 ## Repo Structure Notes
-- Entrypoint: `resume-mcp` console script -> `interfaces/mcp/server.py:cli`. MCP tools live in `interfaces/mcp/tools.py` (thin functions + `TOOLS` registry); domain logic in `resume/` (`document`, `model`, `ids`, `repository`, `versions`, `views`), plus `publishing.py`, `latex_renderer.py`, `template_manifest.py`, `latex_compile.py`, `vector_search.py`; infrastructure in `infrastructure/` (`settings`, `filesystem`, `bootstrap`, `s3_utils`, `llm_config`).
+- Entrypoint: `resume-mcp` console script -> `interfaces/mcp/server.py:cli`. MCP tools live in `interfaces/mcp/tools.py` (thin functions + `TOOLS` registry); domain logic in `resume/` (`document`, `model`, `ids`, `locate`, `changes`, `editing`, `repository`, `versions`, `views`), plus `publishing.py`, `latex_renderer.py`, `template_manifest.py`, `legacy_import.py`, `latex_compile.py`, `vector_search.py`; infrastructure in `infrastructure/` (`settings`, `filesystem`, `bootstrap`, `s3_utils`, `llm_config`).
 - Data roots default to `data/resumes`, JDs under `data/jd`, logs under `logs` (fallbacks under `/tmp/resume_mcp/...` if unwritable).
 - Resumes are XML (`schemas/resume.xsd`). Template packages (Jinja, class, fonts, manifest) live in `templates/awesome-cv/`; new versions start from `templates/resume_template.xml`. Repo paths come from `resume_platform/paths.py` (no `parents[N]`).
 
@@ -37,7 +37,7 @@
 - Path handling: use `pathlib.Path`; avoid stringly paths. Check writability before use (`settings._is_directory_writable`). Always open files with encoding="utf-8".
 - Unicode/LaTeX: all text goes through `latex_renderer.escape_tex`; add new character replacements to its table carefully.
 - Embeddings: lazy singletons in `llm_config.get_embedding_model`. The server makes no chat-LLM calls; the MCP client is the LLM.
-- MCP tools: follow the conventions at the top of `interfaces/mcp/tools.py` (`version_name` + optional `section_id`, raise on failure, `Annotated[..., Field(description=...)]` params). Steps for adding a tool: `docs/architecture.md`.
+- MCP tools: follow the conventions at the top of `interfaces/mcp/tools.py` (`version_name` + optional element `path`, raise on failure, `Annotated[..., Field(description=...)]` params). Steps for adding a tool: `docs/architecture.md`.
 - File systems: prefer the fs abstraction (`get_resume_fs`, `get_jd_fs`, `get_output_fs`) instead of direct disk writes. When copying, use `fs.copy.copy_fs` and close handles.
 
 ## Testing Guidance

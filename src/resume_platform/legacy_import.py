@@ -85,6 +85,12 @@ SKILL_KEYWORDS = (
     ("tools", ("tool",)),
 )
 
+#: Items that show a "Languages" group lists spoken ones.
+_SPOKEN = re.compile(
+    r"\b(?:arabic|cantonese|chinese|english|french|german|hindi|italian|japanese|"
+    r"korean|mandarin|portuguese|russian|spanish)\b|[中英日法德韩俄]文|[汉英日法德韩俄]语",
+    re.IGNORECASE,
+)
 _CJK = re.compile(r"[㐀-䶿一-鿿぀-ヿ가-힯]")
 _LINK = re.compile(r"\[([^\]]+)\]\(([^)]+)\)")
 _LIST_MARKER = re.compile(r"^(?:[-*•+]|\d+\.)\s+")
@@ -376,13 +382,16 @@ class _Converter:
             self.unknown(group, ("category", "items"), f"{where} group")
             category = self.text(group.get("category"), f"{where} category") or "Skills"
             lowered = category.lower()
+            spoken = "spoken" in lowered or any(
+                _SPOKEN.search(str(item)) for item in group.get("items") or []
+            )
             kind = next(
                 (
                     kind
                     for kind, keywords in SKILL_KEYWORDS
                     if kind not in used
                     and any(word in lowered for word in keywords)
-                    and not (kind == "programming_languages" and "spoken" in lowered)
+                    and not (kind == "programming_languages" and spoken)
                 ),
                 None,
             )

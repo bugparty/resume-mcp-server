@@ -63,20 +63,8 @@ _URL_ESCAPES = str.maketrans(
     | {char: rf"\%{ord(char):02X}" for char in ' \\{}^$"\n\r\t'}
 )
 _STYLES = {"b": r"\textbf", "i": r"\textit", "code": r"\texttt"}
-_MONTHS = [
-    "Jan",
-    "Feb",
-    "Mar",
-    "Apr",
-    "May",
-    "Jun",
-    "Jul",
-    "Aug",
-    "Sep",
-    "Oct",
-    "Nov",
-    "Dec",
-]
+#: Header commands whose value is only printed, never linked.
+_PLAIN = frozenset({"position", "address"})
 _LOCATION_PARTS = ("address", "postal_code", "city", "region", "country_code")
 
 
@@ -107,6 +95,12 @@ def inline_latex(value: Inline | str) -> str:
             label = inline_latex(run.children)
             parts.append(rf"\href{{{_escape_url(run.href)}}}{{{label}}}")
     return "".join(parts)
+
+
+def _escape_linked(value: str) -> str:
+    """A header value the class also puts in a link address, where the usual
+    spelling of a tilde would become part of the address."""
+    return r"\string~".join(escape_tex(part) for part in value.split("~"))
 
 
 def _section_title(title: str) -> str:
@@ -169,7 +163,11 @@ class _Renderer:
                 continue
             handle = profile.username or profile_handle(network, profile.url or "")
             commands.append((network, handle))
-        commands = [(name, escape_tex(value)) for name, value in commands if value]
+        commands = [
+            (name, (escape_tex if name in _PLAIN else _escape_linked)(value))
+            for name, value in commands
+            if value
+        ]
         full_name = " ".join(n for n in (header.first_name, header.last_name) if n)
         return {
             "first_name": escape_tex(header.first_name),
@@ -296,7 +294,9 @@ class _Renderer:
             self.check_printed(section.type, used)
         rows = self.rows(layout, section)
         if not rows:
-            return None  # an empty LaTeX list environment does not compile
+            # An empty LaTeX list environment does not compile.
+            self.warn(f"does not print the empty section {section.id}")
+            return None
         return env.get_template(f"sections/{layout}.tex.j2").render(
             title=_section_title(section.title), rows=rows, entries=rows
         )

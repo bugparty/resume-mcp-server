@@ -11,6 +11,7 @@ from .repository import (
     save_new,
     validate_version_name,
     version_exists,
+    version_lock,
 )
 
 DESCRIBED_FIELDS = ("company", "role", "status", "modified")
@@ -42,8 +43,9 @@ def describe_versions() -> list[dict[str, str | None]]:
 def create_version(version_name: str) -> str:
     """Create a new version from the standard template."""
     version_name = validate_version_name(version_name)
-    _require_absent(version_name)
-    save_new(version_name, load_template())
+    with version_lock(version_name):
+        _require_absent(version_name)
+        save_new(version_name, load_template())
     return f"Created resume version '{version_name}' from the standard template."
 
 
@@ -54,8 +56,9 @@ def copy_version(source_version: str, target_version: str) -> str:
     if source_version == target_version:
         raise ValueError("Source and target version names must be different.")
     root = load_document(source_version)
-    _require_absent(target_version)
-    save_new(target_version, root)
+    with version_lock(target_version):
+        _require_absent(target_version)
+        save_new(target_version, root)
     return f"Copied '{source_version}' to '{target_version}'."
 
 
@@ -66,5 +69,6 @@ def delete_version(version_name: str) -> str:
             f"Cannot delete the base resume version '{BASE_VERSION}'; "
             "it is the main template."
         )
-    delete_resume(version_name)
+    with version_lock(version_name):
+        delete_resume(version_name)
     return f"Resume version '{version_name}' deleted."

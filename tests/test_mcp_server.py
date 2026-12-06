@@ -18,7 +18,9 @@ from mcp.shared.exceptions import McpError
 from starlette.testclient import TestClient
 
 from resume_platform import vector_search
+from resume_platform.infrastructure.filesystem import get_resume_fs
 from resume_platform.interfaces.mcp import server, telemetry
+from resume_platform.paths import EXAMPLE_RESUME_PATH
 
 # name -> (required params, optional params, readOnlyHint)
 EXPECTED_TOOLS: dict[str, tuple[set[str], set[str], bool]] = {
@@ -430,3 +432,16 @@ def test_error_logs_endpoint_filters_and_pages(http_client, error_log) -> None:
     ).json()
     assert page["total"] == 2
     assert [item["event_id"] for item in page["items"]] == ["1"]
+
+
+@pytest.mark.parametrize("path", ["resumes/example.xml", "resumes/./example.xml"])
+def test_data_resource_hides_the_job_description(path) -> None:
+    get_resume_fs().writebytes("example.xml", EXAMPLE_RESUME_PATH.read_bytes())
+
+    async def go():
+        async with Client(server.mcp) as client:
+            return await client.read_resource(f"data://{path}")
+
+    content = run(go())[0].text
+    assert "Full job description" not in content
+    assert 'omitted="true"' in content
