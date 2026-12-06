@@ -280,7 +280,7 @@ def _merge_similar(
     candidates: list[tuple[dict[str, Any], Any]], top_k: int
 ) -> list[dict[str, Any]]:
     """Keep the best ``top_k`` results; one that is nearly the same text as a
-    better one is folded into it, adding its locations."""
+    better one is listed under it as ``similar``, not among its locations."""
     kept: list[tuple[dict[str, Any], Any]] = []
     for item, vector in candidates:
         twin = next(
@@ -288,13 +288,16 @@ def _merge_similar(
             None,
         )
         if twin is not None:
-            known = {(loc["version"], loc["path"]) for loc in twin["locations"]}
-            twin["locations"].extend(
-                loc
+            # Its locations hold other text, so they stay apart from the
+            # shown result's own.
+            twin.setdefault("similar", []).extend(
+                {
+                    **loc,
+                    "score": item["score"],
+                    "preview": item["text"].split("\n", 1)[0][:80],
+                }
                 for loc in item["locations"]
-                if (loc["version"], loc["path"]) not in known
             )
-            twin["similar"] = twin.get("similar", 0) + 1
         elif len(kept) < top_k:
             kept.append((item, vector))
     return [item for item, _ in kept]
