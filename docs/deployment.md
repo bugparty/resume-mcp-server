@@ -97,7 +97,11 @@ docker run --rm -p 18000:8000 resume-mcp:latest
   `resume-mcp`, `resume-mcp-secrets`).
 
 In a cluster, point `RESUME_FS_URL` / `JD_FS_URL` at S3-compatible storage so
-data survives pod restarts.
+data survives pod restarts. The vector search index (`data/vector_db`) lives on
+a 1Gi PersistentVolumeClaim, so a restart does not make you run
+`build_vector_index` again; the deployment uses the `Recreate` strategy so two
+pods never write that index at once. Changing the embedding model or its
+dimension needs `build_vector_index` with `force_rebuild`.
 
 ## Migrating YAML resumes to XML
 

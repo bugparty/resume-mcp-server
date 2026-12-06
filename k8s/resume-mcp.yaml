@@ -3,6 +3,20 @@ kind: Namespace
 metadata:
   name: resume-mcp
 ---
+# The vector search index. It can be rebuilt (build_vector_index), but that
+# embeds every chunk again, so it is kept across restarts.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: resume-mcp-vector-index
+  namespace: resume-mcp
+spec:
+  accessModes:
+  - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -10,6 +24,9 @@ metadata:
   namespace: resume-mcp
 spec:
   replicas: 1
+  # Two pods must not write the same index while one replaces the other.
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: resume-mcp-server
@@ -35,6 +52,9 @@ spec:
         envFrom:
         - secretRef:
             name: resume-mcp-secrets
+        volumeMounts:
+        - name: vector-index
+          mountPath: /app/data/vector_db
         readinessProbe:
           exec:
             command:
@@ -51,6 +71,10 @@ spec:
             - import socket; s=socket.socket(); s.settimeout(1); s.connect(("127.0.0.1", 8000)); s.close()
           initialDelaySeconds: 20
           periodSeconds: 20
+      volumes:
+      - name: vector-index
+        persistentVolumeClaim:
+          claimName: resume-mcp-vector-index
 ---
 apiVersion: v1
 kind: Service
