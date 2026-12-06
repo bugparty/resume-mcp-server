@@ -19,6 +19,7 @@ Requires Python 3.12 and [uv](https://docs.astral.sh/uv/).
 ```bash
 uv sync
 cp sample.env .env          # optional: storage, PDF upload, embedding keys
+uv run python scripts/migrate_yaml_to_xml.py   # only if data/ still holds .yaml resumes
 uv run resume-mcp           # stdio transport, for Claude Desktop / Claude Code
 uv run resume-mcp --transport http --port 8000   # HTTP: /mcp and /sse
 ```

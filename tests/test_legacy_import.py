@@ -335,3 +335,94 @@ def test_missing_text_reports_losses() -> None:
     assert any("docs" in item for item in lost)
     assert any("https://x" in item for item in lost)
     assert not any("bold" in item for item in lost)
+
+
+@pytest.mark.parametrize(
+    "markdown,xml",
+    [
+        ("**Led *Project X* launch**", "<b>Led <i>Project X</i> launch</b>"),
+        ("***both*** ways", "<b><i>both</i></b> ways"),
+        ("**bold *it***", "<b>bold <i>it</i></b>"),
+        ("***a* b**", "<b><i>a</i> b</b>"),
+    ],
+)
+def test_italic_inside_bold(markdown, xml) -> None:
+    root, _ = converted(
+        legacy(
+            {"type": "summary", "id": "summary", "title": "S", "bullets": [markdown]}
+        )
+    )
+    assert inner(root.find("summary/bullet")) == xml
+
+
+def marked_up() -> dict:
+    """Markup in every kind of field the old templates treated differently."""
+    entry = job(bullets=["**b**"])
+    entry["entries"][0].update(
+        title="Engineer *contract* [team](http://t)", organization="**Acme**"
+    )
+    groups = [{"category": "Tools", "items": ["C* and D*", "**x**"]}]
+    return legacy(
+        entry, {"type": "skills", "id": "skills", "title": "S", "groups": groups}
+    )
+
+
+def test_markdown_applies_only_where_the_old_pdf_applied_it() -> None:
+    root, notes = converted(marked_up())
+    entry = root.find("experience/entry")
+    assert inner(entry.find("position")) == "Engineer *contract* [team](http://t)"
+    assert inner(entry.find("company")) == "<b>Acme</b>"
+    assert inner(entry.find("bullet")) == "<b>b</b>"
+    assert [inner(i) for i in root.find("skills/tools")] == ["C* and D*", "**x**"]
+    assert sum("kept literally" in note for note in notes) == 3
+
+
+def test_markdown_everywhere_for_importers_that_produce_it() -> None:
+    result = legacy_import.convert(marked_up(), "v", markdown_everywhere=True)
+    assert result.problems == []
+    position = result.root.find("experience/entry/position")
+    assert inner(position) == 'Engineer <i>contract</i> <a href="http://t">team</a>'
+    assert inner(result.root.findall("skills/tools/item")[1]) == "<b>x</b>"
+
+
+def test_literal_markers_in_bullets_are_noted() -> None:
+    _, notes = converted(legacy(job(bullets=["2 * 3"])))
+    assert any("'*' kept literally" in note and "2 * 3" in note for note in notes)
+
+
+def test_other_profiles_are_kept() -> None:
+    root, notes = converted(
+        legacy(
+            job(),
+            stackoverflow="stackoverflow.com/users/502648",
+            twitter="someone",
+            blog="https://example.com/blog",
+            github="octo",
+        )
+    )
+    profiles = [
+        (p.get("network"), p.get("username"), p.get("url"))
+        for p in root.findall("header/profile")
+    ]
+    assert profiles == [
+        ("github", "octo", "https://github.com/octo"),
+        ("stackoverflow", None, "https://stackoverflow.com/users/502648"),
+        ("twitter", "someone", None),
+        ("blog", None, "https://example.com/blog"),
+    ]
+    assert any("stackoverflow" in note for note in notes)
+    assert "shoe_size" in problems(legacy(job(), shoe_size="44.5"))
+
+
+def test_unquoted_decimal_period_is_refused() -> None:
+    # YAML reads 2020.10 as the number 2020.1, which would become January.
+    assert "quote" in problems(legacy(job(yaml.safe_load("2020.10"))))
+
+
+@pytest.mark.parametrize(
+    "style",
+    [{"section_order": [["a"]]}, {"section_disabled": 5}, {"section_order": [{}]}],
+)
+def test_malformed_values_never_crash(style) -> None:
+    assert problems({**legacy(job()), "style": style})
+    assert problems(legacy({**job(), "type": ["x"]}))

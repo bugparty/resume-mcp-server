@@ -269,7 +269,7 @@ def _commit(
     version_name = repository.validate_version_name(version_name)
     with _lock_for(version_name):
         stored, current = repository.load_snapshot(version_name)
-        if revision is not None and revision != current:
+        if revision and revision != current:  # "" is how some clients omit it
             raise ValueError(
                 f"The resume changed since revision {revision}; it is now at "
                 f"{current}. Read it again before editing."

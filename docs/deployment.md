@@ -105,6 +105,14 @@ Servers from the XML storage change on refuse to start while the resume storage
 still holds `.yaml` versions, so migrate before running the new image. Nothing
 is deleted: converted YAML files move to `archive/yaml-<date>/`.
 
+Merging to `main` is already a deployment: CI publishes `:latest`, and the
+manifest pulls it whenever a pod restarts (an eviction or a node drain is
+enough), which against unmigrated storage leaves the service down. Before
+merging, pin the running deployment to its current image digest
+(`kubectl -n resume-mcp get pod -o jsonpath='{..imageID}'`, then
+`kubectl -n resume-mcp set image deploy/resume-mcp-server resume-mcp-server=<that image>@sha256:...`).
+That digest is also what to go back to; after a merge, `:latest` is the new code.
+
 1. Back up the resume storage (for S3, copy the whole prefix).
 2. Stop the server: `kubectl -n resume-mcp scale deploy/resume-mcp-server --replicas=0`.
 3. Dry run against that storage, from a checkout of the new code (or a one-off
@@ -119,7 +127,7 @@ is deleted: converted YAML files move to `archive/yaml-<date>/`.
    `/health`, the OAuth login, `list_resume_versions`, reading a version, one
    edit and `preview_resume`.
 
-To go back, restore the backup and run the previous image.
+To go back, restore the backup and run the pinned previous image.
 
 ## Authentication
 

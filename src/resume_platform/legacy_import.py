@@ -42,6 +42,23 @@ HEADER_ORDER = (
     "image",
 )
 PROFILE_KEYS = ("github", "linkedin")
+#: Header keys kept as further profiles, as is any value that is a web address.
+OTHER_NETWORKS = frozenset(
+    [
+        "bitbucket",
+        "gitlab",
+        "googlescholar",
+        "kaggle",
+        "leetcode",
+        "mastodon",
+        "medium",
+        "orcid",
+        "reddit",
+        "stackoverflow",
+        "twitter",
+        "x",
+    ]
+)
 
 #: section type -> (element for the legacy ``title``, for ``organization``)
 ENTRY_FIELDS = {
@@ -71,6 +88,7 @@ SKILL_KEYWORDS = (
 _CJK = re.compile(r"[㐀-䶿一-鿿぀-ヿ가-힯]")
 _LINK = re.compile(r"\[([^\]]+)\]\(([^)]+)\)")
 _LIST_MARKER = re.compile(r"^(?:[-*•+]|\d+\.)\s+")
+_WEB_ADDRESS = re.compile(r"https?://\S+|[\w-]+(?:\.[\w-]+)+/\S*")
 
 _MONTHS = {
     name: number
@@ -187,6 +205,14 @@ def _pair(tokens: list, marker: str, tag: str) -> list:
         content = split[opening + 1 : closing]
         if not content:
             continue
+        if marker == "**":
+            # Of three stars closing bold, the first ends the italic inside it.
+            after = split[closing + 1] if closing + 1 < len(split) else None
+            stars = sum(t.count("*") for t in content if isinstance(t, str))
+            if stars % 2 and isinstance(after, str) and after.startswith("*"):
+                content = [*content, "*"]
+                split[closing + 1] = after[1:]
+            content = _pair(content, "*", "i")
         out.extend(split[position:opening])
         out.append(_node(tag, content))
         position = closing + 1
@@ -232,8 +258,9 @@ def markdown_inline(text: str) -> list:
 
 
 class _Converter:
-    def __init__(self, lang: str) -> None:
+    def __init__(self, lang: str, markdown_everywhere: bool) -> None:
         self.lang = lang
+        self.markdown_everywhere = markdown_everywhere
         self.problems: list[str] = []
         self.notes: list[str] = []
 
@@ -272,9 +299,26 @@ class _Converter:
             return None
         element = etree.SubElement(parent, tag)
         if inline:
-            _fill(element, markdown_inline(text))
+            self.markdown(element, text, where)
         else:
             element.text = text
+        return element
+
+    def markdown(self, element, text: str, where: str) -> None:
+        _fill(element, markdown_inline(text))
+        if "*" in "".join(element.itertext()):
+            self.notes.append(f"{where}: '*' kept literally in {text!r}")
+
+    def title(self, parent, tag: str, value: Any, where: str):
+        """A title or skill item: the old PDF printed any Markdown in these."""
+        element = self.add(parent, tag, value, where, inline=self.markdown_everywhere)
+        if element is not None and not self.markdown_everywhere:
+            text = element.text
+            if "*" in text or _LINK.search(text):
+                self.notes.append(
+                    f"{where}: Markdown kept literally, as the old PDF printed it: "
+                    f"{text!r}"
+                )
         return element
 
     def bullets(self, parent, value: Any, where: str) -> None:
@@ -291,8 +335,12 @@ class _Converter:
                 continue
             if key in HEADER_KEYS:
                 values[HEADER_KEYS[key]] = text
-            elif key in PROFILE_KEYS:
-                profiles.append((key, text))
+            elif (
+                key in PROFILE_KEYS
+                or str(key).lower() in OTHER_NETWORKS
+                or _WEB_ADDRESS.fullmatch(text.strip())
+            ):
+                profiles.append((str(key), text.strip()))
             else:
                 self.problems.append(f"metadata: unknown key '{key}' ({text!r})")
         for name in HEADER_ORDER:
@@ -301,10 +349,21 @@ class _Converter:
         if "location/address" in values:
             location = etree.SubElement(header, "location")
             etree.SubElement(location, "address").text = values["location/address"]
-        for network, value in sorted(profiles, key=lambda p: PROFILE_KEYS.index(p[0])):
+        ranks = {network: rank for rank, network in enumerate(PROFILE_KEYS)}
+        for network, value in sorted(profiles, key=lambda p: ranks.get(p[0], 2)):
             profile = etree.SubElement(header, "profile", network=network)
-            profile.set("username", profile_handle(network, value))
-            profile.set("url", profile_url(network, value))
+            if network in PROFILE_KEYS:
+                profile.set("username", profile_handle(network, value))
+                profile.set("url", profile_url(network, value))
+                continue
+            if _WEB_ADDRESS.fullmatch(value):
+                url = value if "://" in value else f"https://{value}"
+                profile.set("url", url)
+            else:
+                profile.set("username", value)
+            self.notes.append(
+                f"metadata.{network}: kept as a profile; {TEMPLATE} does not print it"
+            )
         if "quote" in values:
             etree.SubElement(header, "quote").text = values["quote"]
         return header
@@ -335,7 +394,7 @@ class _Converter:
                 if category != headings[kind]:
                     element.set("label", category)
             for item in self.items(group.get("items"), f"{where} {category}"):
-                self.add(element, "item", item, f"{where} {category}", inline=True)
+                self.title(element, "item", item, f"{where} {category}")
             if len(element) == 0:
                 self.problems.append(f"{where}: group '{category}' has no items")
 
@@ -346,7 +405,7 @@ class _Converter:
             data, ("title", "organization", "location", "period", "bullets"), where
         )
         entry = etree.SubElement(section, "entry")
-        if self.add(entry, title_tag, data.get("title"), where, inline=True) is None:
+        if self.title(entry, title_tag, data.get("title"), where) is None:
             etree.SubElement(entry, title_tag)
             self.notes.append(f"{where}: no title; <{title_tag}> is empty")
         organization = self.add(
@@ -358,7 +417,13 @@ class _Converter:
                 f"{where}: no organization; <{organization_tag}> is empty"
             )
         self.add(entry, "location", data.get("location"), where)
-        period = self.text(data.get("period"), f"{where} period")
+        number = isinstance(data.get("period"), float)
+        if number:
+            # YAML has already dropped digits: 2020.10 arrives as 2020.1.
+            self.problems.append(
+                f"{where}: the period {data['period']} is a number; quote it"
+            )
+        period = None if number else self.text(data.get("period"), f"{where} period")
         if period is not None:
             try:
                 start, end = parse_period(period)
@@ -368,7 +433,7 @@ class _Converter:
                 etree.SubElement(entry, "start").text = start
                 if end:
                     etree.SubElement(entry, "end").text = end
-        elif kind == "experience":
+        elif kind == "experience" and not number:
             self.problems.append(f"{where}: an experience needs a period")
         self.bullets(entry, data.get("bullets"), f"{where} bullets")
 
@@ -377,7 +442,7 @@ class _Converter:
         for line in content.splitlines():
             line = _LIST_MARKER.sub("", line.strip()).strip()
             if line:
-                _fill(etree.SubElement(section, "bullet"), markdown_inline(line))
+                self.markdown(etree.SubElement(section, "bullet"), line, where)
         self.notes.append(
             f"{where}: free text became a list, one bullet per line "
             f"(section '{section.get('id')}')"
@@ -483,11 +548,18 @@ def _language(legacy: dict) -> str:
     return "zh" if any(_CJK.search(title) for title in titles) else "en"
 
 
-def convert(legacy: dict, version_name: str) -> Conversion:
-    """Convert one legacy document; ``root`` is None if there are problems."""
+def convert(
+    legacy: dict, version_name: str, *, markdown_everywhere: bool = False
+) -> Conversion:
+    """Convert one legacy document; ``root`` is None if there are problems.
+
+    The old templates read Markdown in bullets and organization names only, so
+    elsewhere it stays literal unless ``markdown_everywhere`` (for sources that
+    write Markdown into every field).
+    """
     if not isinstance(legacy, dict) or not legacy:
         return Conversion(None, [f"{version_name}: not a resume mapping"])
-    converter = _Converter(_language(legacy))
+    converter = _Converter(_language(legacy), markdown_everywhere)
     try:
         root = converter.document(legacy)
         if not converter.problems:
@@ -496,6 +568,9 @@ def convert(legacy: dict, version_name: str) -> Conversion:
     except ValueError as exc:
         # Includes characters that XML cannot hold and a failed validation.
         converter.problems.append(str(exc))
+    except (TypeError, KeyError, AttributeError) as exc:
+        # A shape nothing above expected must not stop the other versions.
+        converter.problems.append(f"cannot convert: {type(exc).__name__}: {exc}")
     if converter.problems:
         return Conversion(None, converter.problems, converter.notes)
     return Conversion(root, [], converter.notes)
@@ -539,6 +614,8 @@ def missing_text(legacy: dict, root: etree._Element) -> list[str]:
 
     missing = []
     for text in _legacy_texts(legacy):
+        if any(_comparable(text) in hay for hay in haystack):
+            continue
         # A link is stored as its label (in the text) and its address (href).
         links = _LINK.findall(text)
         needles = [_LINK.sub(r"\1", text), *(url for _, url in links)]

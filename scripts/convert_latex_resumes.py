@@ -287,7 +287,9 @@ def write_xml(tex_file: Path, output: Path) -> bool:
     if destination.exists():
         print(f"Skipped {tex_file}: {destination} already exists")
         return False
-    result = legacy_import.convert(convert_resume(tex_file), name)
+    result = legacy_import.convert(
+        convert_resume(tex_file), name, markdown_everywhere=True
+    )
     for note in result.notes:
         print(f"{tex_file}: {note}")
     if result.root is None:

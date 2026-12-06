@@ -429,3 +429,9 @@ def test_first_meta_on_a_version_without_one() -> None:
     result = edit("append", "", "<meta><company>Acme</company></meta>")
     assert repository.load_document("resume").findtext("meta/company") == "Acme"
     assert result["section"] == "meta"
+
+
+def test_empty_revision_means_none() -> None:
+    result = edit("replace", "header/email", "<email>a@b.c</email>", revision="")
+    assert result["ok"] is True
+    assert editing.replace_text("resume", "a@b.c", "d@e.f", revision="")["ok"] is True
