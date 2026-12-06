@@ -249,35 +249,55 @@ def _split_versions(value: Any) -> list[str]:
     return [part.strip() for part in text.split(",") if part.strip()]
 
 
+#: Entries at least this similar (cosine) are shown as one result.
+SIMILAR_ENTRY = 0.92
+#: Candidates read per requested result, so merging still leaves ``top_k``.
+CANDIDATE_FACTOR = 4
+_RESULT_FIELDS = ("entry_type", "chunk_level", "title", "organization", "period")
+
+
 def _build_search_result_item(
     *, rank: int, document: str, metadata: dict[str, Any], distance: Any
 ) -> dict[str, Any]:
     similarity = None
     if isinstance(distance, (float, int)):
-        similarity = max(0.0, 1.0 - float(distance))
+        similarity = round(max(0.0, 1.0 - float(distance)), 3)
+    item: dict[str, Any] = {"rank": rank, "score": similarity, "text": document}
+    for name in _RESULT_FIELDS:
+        if metadata.get(name):
+            item[name] = metadata[name]
+    item["locations"] = json.loads(metadata.get("locations") or "[]")
+    return item
 
-    versions = _split_versions(metadata.get("versions"))
-    source = {
-        "entry_type": metadata.get("entry_type", ""),
-        "chunk_level": metadata.get("chunk_level", ""),
-        "title": metadata.get("title", ""),
-        "organization": metadata.get("organization", ""),
-        "period": metadata.get("period", ""),
-        "location": metadata.get("location", ""),
-        "section_id": metadata.get("section_id", ""),
-        "versions": versions,
-    }
 
-    return {
-        "rank": rank,
-        "score": similarity,
-        "score_percent": round(similarity * 100, 2) if similarity is not None else None,
-        "text": document,
-        "preview": document[:240],
-        "source": source,
-        "locations": json.loads(metadata.get("locations") or "[]"),
-        "metadata": {k: v for k, v in metadata.items() if k != "locations"},
-    }
+def _cosine(a: Any, b: Any) -> float:
+    dot = sum(x * y for x, y in zip(a, b, strict=True))
+    norm = (sum(x * x for x in a) * sum(y * y for y in b)) ** 0.5
+    return dot / norm if norm else 0.0
+
+
+def _merge_similar(
+    candidates: list[tuple[dict[str, Any], Any]], top_k: int
+) -> list[dict[str, Any]]:
+    """Keep the best ``top_k`` results; one that is nearly the same text as a
+    better one is folded into it, adding its locations."""
+    kept: list[tuple[dict[str, Any], Any]] = []
+    for item, vector in candidates:
+        twin = next(
+            (k for k, v in kept if _cosine(vector, v) >= SIMILAR_ENTRY),
+            None,
+        )
+        if twin is not None:
+            known = {(loc["version"], loc["path"]) for loc in twin["locations"]}
+            twin["locations"].extend(
+                loc
+                for loc in item["locations"]
+                if (loc["version"], loc["path"]) not in known
+            )
+            twin["similar"] = twin.get("similar", 0) + 1
+        elif len(kept) < top_k:
+            kept.append((item, vector))
+    return [item for item, _ in kept]
 
 
 def _embedding_context(provider: str, embedding_model: Any) -> str:
@@ -507,29 +527,40 @@ def search_entries(
             ]
         }
 
-    result = collection.query(
-        query_embeddings=[query_vector],
-        n_results=max(1, top_k),
-        where=where_filter,
-        include=["documents", "metadatas", "distances"],
-    )
-
-    documents = (result.get("documents") or [[]])[0]
-    metadatas = (result.get("metadatas") or [[]])[0]
-    distances = (result.get("distances") or [[]])[0]
-
-    results: list[dict[str, Any]] = []
-    for idx, document in enumerate(documents):
-        metadata = metadatas[idx] if idx < len(metadatas) else {}
-        distance = distances[idx] if idx < len(distances) else None
-        results.append(
-            _build_search_result_item(
-                rank=idx + 1,
-                document=document,
-                metadata=metadata,
-                distance=distance,
-            )
+    wanted = max(1, top_k)
+    asked = wanted * CANDIDATE_FACTOR
+    while True:
+        result = collection.query(
+            query_embeddings=[query_vector],
+            n_results=asked,
+            where=where_filter,
+            include=["documents", "metadatas", "distances", "embeddings"],
         )
+        documents = (result.get("documents") or [[]])[0]
+        metadatas = (result.get("metadatas") or [[]])[0]
+        distances = (result.get("distances") or [[]])[0]
+        vectors = (result.get("embeddings") or [[]])[0]
+
+        candidates = [
+            (
+                _build_search_result_item(
+                    rank=0,
+                    document=document,
+                    metadata=metadatas[idx] if idx < len(metadatas) else {},
+                    distance=distances[idx] if idx < len(distances) else None,
+                ),
+                vectors[idx],
+            )
+            for idx, document in enumerate(documents)
+        ]
+        results = _merge_similar(candidates, wanted)
+        # Merging can leave fewer than asked for; read more until it does not
+        # or the index has nothing further that matches.
+        if len(results) >= wanted or len(documents) < asked:
+            break
+        asked *= 2
+    for rank, item in enumerate(results, 1):
+        item["rank"] = rank
 
     return {
         "request": {
@@ -538,8 +569,8 @@ def search_entries(
             "chunk_level": normalized_level,
             "top_k": top_k,
         },
-        "index_status": ensure_state,
         "result_count": len(results),
         "results": results,
-        "matches": results,
+        # The index status is get_vector_index_status; only a rebuild matters here.
+        **({"index_rebuilt": True} if ensure_state.get("auto_rebuilt") else {}),
     }

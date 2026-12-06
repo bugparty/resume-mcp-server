@@ -684,13 +684,17 @@
 \newenvironment{cventries}{%
   \vspace{\acvSectionContentTopSkip}
   \begin{center}
+  % Each entry is its own paragraph, so the space between entries is set in
+  % \cventry alone (not by \parskip), and the first one sits close to its title.
+  \setlength\parskip{0pt}
+  \vspace{-2.5mm}
 }{%
   \end{center}
 }
 % Define an entry of cv information
 % Usage: \cventry{<position>}{<title>}{<location>}{<date>}{<description>}
 \newcommand*{\cventry}[5]{%
-  \vspace{-2.0mm}
+  \par\noindent\vspace{0.5mm}%
   \setlength\tabcolsep{0pt}
   \setlength{\extrarowheight}{0pt}
   \begin{tabular*}{\textwidth}{@{\extracolsep{\fill}} L{\textwidth - 4.5cm} R{4.5cm}}
@@ -701,7 +705,7 @@
     \ifstrempty{#5}
       {}
       {\multicolumn{2}{L{\textwidth}}{\descriptionstyle{\def\@incventry{true}#5}} \\}
-  \end{tabular*}%
+  \end{tabular*}\par
 }
 
 % Define an environment for cvsubentry

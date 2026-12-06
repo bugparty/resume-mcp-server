@@ -209,7 +209,8 @@ def search_resume_entries(
 ) -> dict[str, Any]:
     """Semantic search over experience, project and volunteering entries across
     all versions. `locations` lists every version holding a match, with the
-    path of the entry or bullet in it."""
+    path of the entry or bullet in it. Near-identical rewrites of one entry are
+    shown once; `similar` counts the ones folded in."""
     return vector_search.search_entries(
         query=query, entry_type=entry_type, chunk_level=chunk_level, top_k=top_k
     )

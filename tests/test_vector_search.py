@@ -137,6 +137,7 @@ class FakeCollection:
                 ]
             ],
             "distances": [[0.1, 0.4]],
+            "embeddings": [[[1.0, 0.0], [0.0, 1.0]]],
         }
 
 
@@ -295,7 +296,6 @@ def test_search_results_list_locations(monkeypatch) -> None:
     )
     assert item["locations"] == [{"version": "a", "path": "p"}]
     assert "indices" not in item
-    assert "locations" not in item["metadata"]
 
 
 def test_ensure_filesystems_initialized_delegates_to_bootstrap(monkeypatch) -> None:
@@ -340,11 +340,12 @@ def test_search_entries_applies_filters_and_returns_similarity(monkeypatch) -> N
     assert result["request"]["chunk_level"] == "bullet"
     assert result["result_count"] == 2
     assert len(result["results"]) == 2
-    assert result["results"][0]["score"] == 0.9
-    assert result["results"][0]["score_percent"] == 90.0
-    assert result["results"][0]["source"]["entry_type"] == "experience"
-    assert result["results"][0]["source"]["versions"] == []
-    assert result["matches"] == result["results"]
+    first = result["results"][0]
+    assert first["score"] == 0.9
+    assert (first["entry_type"], first["chunk_level"]) == ("experience", "bullet")
+    assert first["text"].startswith("Built distributed")
+    assert set(result) == {"request", "result_count", "results"}
+    assert not {"preview", "source", "metadata", "score_percent"} & set(first)
     assert fake_collection.last_query is not None
     assert fake_collection.last_query["where"] == {
         "$and": [
@@ -541,3 +542,91 @@ def test_get_embedding_model_uses_openrouter_sdk_when_base_url_is_openrouter(
         "input": ["alpha", "beta"],
         "model": "Taurus",
     }
+
+
+def test_near_duplicates_are_merged_into_one_result(monkeypatch) -> None:
+    class Collection(FakeCollection):
+        def query(self, *, query_embeddings, n_results, where, include):
+            self.last_query = {"n_results": n_results, "include": include}
+
+            def meta(path: str, title: str) -> dict:
+                return {
+                    "entry_type": "projects",
+                    "chunk_level": "entry",
+                    "title": title,
+                    "locations": json.dumps([{"version": path, "path": "p"}]),
+                }
+
+            return {
+                "documents": [["llama.cpp CUDA", "llama.cpp CUDA kernels", "Other"]],
+                "metadatas": [[meta("a", "L"), meta("b", "L"), meta("c", "O")]],
+                "distances": [[0.1, 0.12, 0.2]],
+                "embeddings": [[[1.0, 0.0], [0.98, 0.1], [0.0, 1.0]]],
+            }
+
+    collection = Collection()
+    monkeypatch.setattr(vector_search, "ensure_index_ready", lambda: {})
+    monkeypatch.setattr(
+        vector_search, "_get_client_and_collection", lambda: (object(), collection)
+    )
+    monkeypatch.setattr(
+        vector_search, "get_embedding_model", lambda provider=None: FakeEmbeddings()
+    )
+    monkeypatch.setattr(
+        vector_search,
+        "get_settings",
+        lambda: type("Settings", (), {"embedding_provider": "google"})(),
+    )
+
+    result = vector_search.search_entries(query="cuda", top_k=2)
+
+    assert collection.last_query["n_results"] > 2, "candidates beyond top_k are read"
+    assert "embeddings" in collection.last_query["include"]
+    first, second = result["results"]
+    assert result["result_count"] == 2
+    assert [first["rank"], second["rank"]] == [1, 2]
+    assert first["text"] == "llama.cpp CUDA"
+    assert first["similar"] == 1
+    assert [loc["version"] for loc in first["locations"]] == ["a", "b"]
+    assert second["text"] == "Other" and "similar" not in second
+
+
+def test_search_widens_until_merging_leaves_top_k(monkeypatch) -> None:
+    class Collection(FakeCollection):
+        def __init__(self) -> None:
+            super().__init__()
+            self.asked: list[int] = []
+
+        def query(self, *, query_embeddings, n_results, where, include):
+            self.asked.append(n_results)
+            vectors = [[1.0, 0.0]] * 8 + [[0.0, 1.0], [-1.0, 0.0]]
+            meta = {"locations": json.dumps([{"version": "v", "path": "p"}])}
+            rows = range(min(n_results, len(vectors)))
+            return {
+                "documents": [[f"doc{i}" for i in rows]],
+                "metadatas": [[meta for _ in rows]],
+                "distances": [[0.1 for _ in rows]],
+                "embeddings": [[vectors[i] for i in rows]],
+            }
+
+    collection = Collection()
+    monkeypatch.setattr(vector_search, "ensure_index_ready", lambda: {})
+    monkeypatch.setattr(
+        vector_search, "_get_client_and_collection", lambda: (object(), collection)
+    )
+    monkeypatch.setattr(
+        vector_search, "get_embedding_model", lambda provider=None: FakeEmbeddings()
+    )
+    monkeypatch.setattr(
+        vector_search,
+        "get_settings",
+        lambda: type("Settings", (), {"embedding_provider": "google"})(),
+    )
+
+    result = vector_search.search_entries(query="x", top_k=2)
+    assert result["result_count"] == 2
+    assert collection.asked == [8, 16]
+
+    collection.asked.clear()
+    assert vector_search.search_entries(query="x", top_k=3)["result_count"] == 3
+    assert collection.asked == [12]
