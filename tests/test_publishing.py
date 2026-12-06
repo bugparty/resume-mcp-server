@@ -206,3 +206,17 @@ def test_compile_tex_remote_wraps_http_errors(tmp_path, monkeypatch):
     monkeypatch.setattr(requests, "post", lambda *a, **k: _Response(b"bad tex", 422))
     with pytest.raises(RuntimeError, match="Remote compilation failed"):
         latex_compile.compile_tex_remote(tex, api_base_url="https://latex.test")
+
+
+def test_section_title_stays_with_its_first_entry() -> None:
+    # The layout itself is only visible in a compiled PDF; this guards the
+    # pieces that keep a title from being stranded at the foot of a page.
+    from resume_platform.paths import template_dir
+
+    cls = (template_dir("awesome-cv") / "awesome-cv.cls").read_text(encoding="utf-8")
+    section = cls.split("\\newcommand{\\cvsection}[1]{", 1)[1].split("\n}\n", 1)[0]
+
+    assert "\\RequirePackage{needspace}" in cls
+    assert section.index("\\Needspace{\\acvSectionNeedSpace}") < section.index(
+        "\\vspace"
+    )
