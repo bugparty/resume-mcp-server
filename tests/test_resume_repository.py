@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 
 import pytest
+from fs import errors
 from fs.errors import FSError
 
 from resume_platform.infrastructure.filesystem import get_resume_fs
@@ -12,22 +13,32 @@ from resume_platform.resume import document, repository
 
 
 class _FakeWalk:
-    def __init__(self, entries: list[str]) -> None:
-        self._entries = entries
+    """S3 cannot be walked: a prefix without a marker object has no info."""
 
     def files(self, filter=None):
-        suffix = filter[0].removeprefix("*")
-        return [path for path in self._entries if path.endswith(suffix)]
+        raise errors.ResourceNotFound("/output")
 
 
 class _FakeFS:
+    """A storage given as its top-level names plus every nested file path."""
+
+    walk = _FakeWalk()
+
     def __init__(self, top_level: list[str], recursive: list[str]) -> None:
         self._top_level = top_level
-        self.walk = _FakeWalk(recursive)
+        self._paths = [path.strip("/") for path in recursive]
 
     def listdir(self, path: str):
-        assert path == "."
-        return list(self._top_level)
+        if path == ".":
+            first = {p.split("/")[0] for p in self._paths if "/" in p}
+            return sorted({*self._top_level, *first})
+        prefix = path.strip("/") + "/"
+        children = {
+            p[len(prefix) :].split("/")[0] for p in self._paths if p.startswith(prefix)
+        }
+        if not children:
+            raise errors.DirectoryExpected(path)  # a file, as S3 reports it
+        return sorted(children)
 
 
 class _FakeFSErrorFS(_FakeFS):
@@ -41,9 +52,8 @@ def test_list_versions_from_top_level(monkeypatch) -> None:
     assert repository.list_versions() == ["backend", "resume"]
 
 
-@pytest.mark.parametrize("fake", [_FakeFS, _FakeFSErrorFS])
-def test_list_versions_falls_back_to_recursive_scan(monkeypatch, fake) -> None:
-    fs = fake(
+def test_list_versions_falls_back_to_recursive_scan(monkeypatch) -> None:
+    fs = _FakeFS(
         top_level=[],
         recursive=[
             "resumes/resume.xml",
@@ -56,6 +66,12 @@ def test_list_versions_falls_back_to_recursive_scan(monkeypatch, fake) -> None:
     assert repository.list_versions() == ["platform", "resume"]
 
 
+def test_list_versions_survives_a_failing_listing(monkeypatch) -> None:
+    fs = _FakeFSErrorFS(top_level=[], recursive=[])
+    monkeypatch.setattr(repository, "get_resume_fs", lambda: fs)
+    assert repository.list_versions() == []
+
+
 def test_archived_yaml_does_not_count_as_pending(monkeypatch) -> None:
     archived = ["/archive/yaml-2026-12-05/resume.yaml"]
     for top, walked, pending in [
@@ -65,6 +81,7 @@ def test_archived_yaml_does_not_count_as_pending(monkeypatch) -> None:
         ([], ["/nested/old.yaml", *archived], ["old.yaml"]),
         (["resume.xml"], ["/nested/old.yaml", *archived], ["old.yaml"]),
         (["resume.xml", "a.yaml"], ["/a.yaml", "/x/b.yaml"], ["a.yaml", "b.yaml"]),
+        (["resume.xml", "output"], ["/output/old.yaml", "/x/y/z.yaml"], ["z.yaml"]),
     ]:
         fs = _FakeFS(top_level=top, recursive=walked)
         monkeypatch.setattr(repository, "get_resume_fs", lambda fs=fs: fs)
@@ -180,3 +197,17 @@ def test_valid_version_names(name: str) -> None:
 def test_section_ids() -> None:
     root = repository.load_document("resume")
     assert repository.section_ids(root)[:2] == ["summary", "education"]
+
+
+def test_files_with_an_extension_are_not_probed_as_directories(monkeypatch) -> None:
+    probed: list[str] = []
+
+    class Counting(_FakeFS):
+        def listdir(self, path: str):
+            probed.append(path)
+            return super().listdir(path)
+
+    fs = Counting(top_level=["a.yaml", "README.md", "notes"], recursive=["/dir/b.yaml"])
+    monkeypatch.setattr(repository, "get_resume_fs", lambda: fs)
+    assert repository.pending_yaml() == ["a.yaml", "b.yaml"]
+    assert "README.md" not in probed
