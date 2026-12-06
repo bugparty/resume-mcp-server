@@ -103,6 +103,36 @@ a 1Gi PersistentVolumeClaim, so a restart does not make you run
 pods never write that index at once. Changing the embedding model or its
 dimension needs `build_vector_index` with `force_rebuild`.
 
+### Automatic updates (Keel)
+
+Merging to `main` publishes a new `:latest`, but Kubernetes only pulls it when a
+pod is recreated. [Keel](https://keel.sh) closes that gap: the annotations on the
+Deployment (`keel.sh/policy: force`, `keel.sh/trigger: poll`,
+`keel.sh/pollSchedule: "@every 5m"`) make it compare the digest of `:latest`
+every five minutes and roll the Deployment when it changes. A rollout stops the
+old pod before starting the new one (`Recreate`), so the server is down for the
+length of a pod start each time.
+
+Install Keel once per cluster, from the static manifests in the Keel repository
+(the `manifests/keel` directory under `docs`; create its admin password secret
+yourself first):
+
+```bash
+kubectl -n keel create secret generic keel --from-literal=BASIC_AUTH_PASSWORD='...'
+kubectl apply -f docs/manifests/keel/   # run inside a checkout of keel-hq/keel
+kubectl -n keel get pods -l app=keel
+```
+
+The image is public, so Keel needs no registry credentials. After
+`kubectl apply -f k8s/resume-mcp.yaml`, a push to `main` reaches the cluster once
+CI has published the image and the next poll fires (`kubectl -n keel logs
+deploy/keel` shows the update). To stop automatic updates, delete the
+`keel.sh/*` annotations (or the `keel` namespace).
+
+Because every merge now deploys, anything that must not reach the running server
+unattended (the YAML to XML migration below, a changed embedding model) needs the
+Deployment pinned to an image digest first.
+
 ## Migrating YAML resumes to XML
 
 Servers from the XML storage change on refuse to start while the resume storage
