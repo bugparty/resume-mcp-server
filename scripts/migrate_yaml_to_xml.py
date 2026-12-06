@@ -57,7 +57,9 @@ def _report(name: str, status: str, details: list[str]) -> None:
         print(f"    {detail}")
 
 
-def _migrate(name: str, data: bytes, apply: bool, date: str) -> bool:
+def _migrate(
+    name: str, data: bytes, apply: bool, date: str, existing: set[str]
+) -> bool:
     """Report on one version, converting it if asked. False if its YAML stays
     in the way of the server."""
     try:
@@ -68,7 +70,7 @@ def _migrate(name: str, data: bytes, apply: bool, date: str) -> bool:
         reason = f"{name!r} is not a canonical version name; rename it {canonical!r}"
         _report(name, "blocked", [reason])
         return False
-    if name in repository.list_versions():
+    if name in existing:
         note = f"{name}.xml already migrated; {name}.yaml was left where it is"
         _report(name, "skipped", [note, "compare them and move one away by hand"])
         return False
@@ -112,7 +114,11 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     date = datetime.datetime.now(datetime.UTC).date().isoformat()
-    results = [_migrate(name, data, args.apply, date) for name, data in legacy.items()]
+    existing = set(repository.list_versions())  # one listing, not one per version
+    results = [
+        _migrate(name, data, args.apply, date, existing)
+        for name, data in legacy.items()
+    ]
     for filename in nested:
         reason = "not at the top level of the storage; move it there first"
         _report(filename, "blocked", [reason])

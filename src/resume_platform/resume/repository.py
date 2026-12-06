@@ -7,14 +7,14 @@ else works with version names, XML trees and the data model.
 
 from __future__ import annotations
 
+import contextlib
 import copy
 import datetime
 import logging
 import re
 import threading
-from pathlib import PurePosixPath
 
-from fs.errors import FSError
+from fs.errors import DirectoryExpected, FSError, ResourceNotFound
 from lxml import etree
 
 from resume_platform.infrastructure.filesystem import get_resume_fs
@@ -29,6 +29,7 @@ BASE_VERSION = "resume"
 SUFFIX = ".xml"
 LEGACY_SUFFIX = ".yaml"
 ARCHIVE_DIR = "archive"
+OUTPUT_DIR = "output"  # exports; the default output filesystem lives here
 MIGRATION_SCRIPT = "scripts/migrate_yaml_to_xml.py"
 _VERSION_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.\-]*$")
 
@@ -81,12 +82,30 @@ def _top_level(suffix: str) -> list[str]:
 
 
 def _nested(suffix: str) -> list[str]:
-    """File names below the top level, leaving out the migration archive."""
-    return [
-        PurePosixPath(path).name
-        for path in get_resume_fs().walk.files(filter=[f"*{suffix}"])
-        if ARCHIVE_DIR not in PurePosixPath(path).parts
-    ]
+    """Names of matching files anywhere in the storage, leaving out the
+    migration archive and the exports.
+
+    Directories are listed one by one: S3 has no entry for a prefix without a
+    marker object, which makes ``walk`` fail on it.
+    """
+    found: list[str] = []
+
+    def visit(directory: str) -> None:
+        for name in get_resume_fs().listdir(directory):
+            path = name if directory == "." else f"{directory}/{name}"
+            if name.endswith(suffix):
+                found.append(name)
+            elif name == ARCHIVE_DIR or (directory == "." and name == OUTPUT_DIR):
+                continue
+            elif "." in name:
+                continue  # has a file extension; each probe is a request on S3
+            else:
+                # Not a directory: a file of another kind.
+                with contextlib.suppress(DirectoryExpected, ResourceNotFound):
+                    visit(path)
+
+    visit(".")
+    return found
 
 
 def list_versions() -> list[str]:
