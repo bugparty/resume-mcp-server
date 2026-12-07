@@ -220,3 +220,14 @@ def test_section_title_stays_with_its_first_entry() -> None:
     assert section.index("\\Needspace{\\acvSectionNeedSpace}") < section.index(
         "\\vspace"
     )
+
+
+def test_template_colours_links_but_not_the_header() -> None:
+    from resume_platform.paths import template_dir
+
+    cls = (template_dir("awesome-cv") / "awesome-cv.cls").read_text(encoding="utf-8")
+
+    assert "hidelinks" not in cls
+    assert "colorlinks=true" in cls and "urlcolor=acvLinkColor" in cls
+    header = cls.split("\\newcommand*{\\headersocialstyle}", 1)[1].split("\n", 1)[0]
+    assert "\\hypersetup{urlcolor=text}" in header
